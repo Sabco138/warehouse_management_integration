@@ -1,0 +1,2238 @@
+{% extends "templates/web.html" %}
+
+{% block title %}Stock Confirmation - Putaway Scan{% endblock %}
+
+{% block head_include %}
+<meta name="viewport"
+	content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+{% endblock %}
+
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<div class="sc-mobile-root">
+	<!-- Top Sticky App Header -->
+	<header class="sc-app-bar">
+		<div class="sc-bar-left">
+			<a href="/app/stock-confirmation" class="sc-icon-btn" title="Back to Desk" aria-label="Back to Desk">
+				<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+					stroke-linecap="round" stroke-linejoin="round">
+					<path d="M19 12H5M12 19l-7-7 7-7" />
+				</svg>
+			</a>
+			<div class="sc-title-wrap">
+				<h1 class="sc-app-title">Stock Confirmation</h1>
+				<span class="sc-app-subtitle">Handheld Putaway</span>
+			</div>
+		</div>
+		<div class="sc-bar-right">
+			<span class="sc-live-pill">
+				<span class="sc-pulse-dot"></span> Live
+			</span>
+		</div>
+	</header>
+
+	<!-- Main Scrollable App Container -->
+	<main class="sc-main-container">
+
+		<!-- 1. Receipt Selector Card -->
+		<div class="sc-card sc-receipt-select-card" id="card-receipt-select">
+			<div class="sc-card-label">
+				<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+					style="margin-right: 4px;">
+					<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+					<polyline points="14 2 14 8 20 8"></polyline>
+					<line x1="16" y1="13" x2="8" y2="13"></line>
+					<line x1="16" y1="17" x2="8" y2="17"></line>
+					<polyline points="10 9 9 9 8 9"></polyline>
+				</svg>
+				Select Purchase Receipt
+			</div>
+			<div class="sc-input-row">
+				<div class="sc-select-wrapper">
+					<select id="select-pr" class="sc-form-select">
+						<option value="">Loading Receipts...</option>
+					</select>
+				</div>
+				<button class="sc-btn sc-btn-primary" id="btn-load-pr" type="button">
+					Load
+				</button>
+			</div>
+			<div class="sc-card-hint">
+				<span>💡</span> Or scan any PR barcode directly in the scanner below
+			</div>
+		</div>
+
+		<!-- 2. Active Receipt Summary Strip (Replaces Selector when PR is loaded) -->
+		<div class="sc-receipt-strip" id="receipt-strip" style="display: none;">
+			<div class="sc-strip-content">
+				<div class="sc-strip-badge">ACTIVE PR</div>
+				<div class="sc-strip-name" id="strip-pr-name">MAT-PRE-2026-00034</div>
+				<div class="sc-strip-supplier" id="strip-supplier">DuroPack</div>
+			</div>
+			<button class="sc-strip-change-btn" id="btn-change-receipt" type="button">
+				Change PR
+			</button>
+		</div>
+
+		<!-- 3. Sticky Barcode Scanner Card -->
+		<div class="sc-scanner-card" id="scanner-card">
+			<div class="sc-scanner-wrap">
+				<svg class="sc-scanner-icon" width="22" height="22" viewBox="0 0 24 24" fill="none"
+					stroke="currentColor" stroke-width="2">
+					<path
+						d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8h10M7 12h10M7 16h6" />
+				</svg>
+				<input type="text" id="barcode-scan-input" class="sc-scanner-input"
+					placeholder="Scan Item or Location Bin..." autocomplete="off" autofocus>
+				<button class="sc-cam-btn" id="btn-cam-scan" type="button" title="Scan with Camera"
+					aria-label="Scan with Camera">
+					📷
+				</button>
+			</div>
+
+			<!-- Camera Viewfinder Box -->
+			<div id="camera-box" class="sc-camera-box" style="display: none;">
+				<div id="qr-reader" class="sc-qr-reader"></div>
+				<button class="sc-btn-cancel-cam" id="btn-close-cam" type="button">Close Camera</button>
+			</div>
+		</div>
+
+		<!-- 4. Floating Feedback Flash Alert -->
+		<div id="flash-alert" class="sc-flash-alert" style="display: none;">
+			<span id="flash-icon" class="sc-flash-icon">✔</span>
+			<span id="flash-msg" class="sc-flash-msg">Success</span>
+		</div>
+
+		<!-- 5. Items & Putaway Bins Child Table Section -->
+		<div class="sc-table-section" id="table-section" style="display: none;">
+			<!-- Section Header & Progress Summary -->
+			<div class="sc-section-header">
+				<div class="sc-header-left">
+					<span class="sc-section-title">ITEMS & PUTAWAY BINS</span>
+					<span class="sc-items-badge" id="items-count-badge">0</span>
+				</div>
+				<div class="sc-progress-chip" id="progress-chip">
+					<span id="verified-count-text">0/0 Verified</span>
+				</div>
+			</div>
+
+			<!-- Dynamic Items Cards List -->
+			<div class="sc-child-rows" id="child-table-rows">
+				<!-- Dynamically generated mobile row cards -->
+			</div>
+		</div>
+
+		<!-- 6. Empty State / Prompt -->
+		<div class="sc-empty-state" id="empty-prompt">
+			<div class="sc-empty-icon-wrap">
+				<span class="sc-empty-icon">📦</span>
+			</div>
+			<h3 class="sc-empty-title">Select a Purchase Receipt</h3>
+			<p class="sc-empty-text">Choose a draft receipt above or scan its barcode to load items and putaway
+				locations.</p>
+		</div>
+
+	</main>
+
+	<!-- 7. Sticky Bottom Submit Footer -->
+	<footer class="sc-submit-footer" id="submit-footer" style="display: none;">
+		<div class="sc-footer-info">
+			<span class="sc-footer-count" id="footer-summary-text">0/0 Verified</span>
+			<span class="sc-footer-sub" id="footer-sub-text">All items must be verified to submit</span>
+		</div>
+		<button class="sc-btn-submit-main sc-btn-submit-disabled" id="btn-submit-sc" type="button">
+			Submit
+		</button>
+	</footer>
+
+	<!-- 8. Success Dialog Modal -->
+	<div class="sc-modal-backdrop" id="modal-success" style="display: none;">
+		<div class="sc-modal-sheet text-center">
+			<div class="sc-modal-success-icon">✔</div>
+			<h2 class="sc-modal-title" style="color: #15803d;">Submitted Successfully!</h2>
+			<p class="sc-modal-text" id="success-sc-id">Stock Confirmation created.</p>
+			<p class="sc-modal-subtext" id="success-pr-text">Linked Purchase Receipt updated with confirmed bins.</p>
+			<div class="sc-modal-actions">
+				<button class="sc-btn sc-btn-primary w-100 mb-2" id="btn-next-receipt" type="button">Open Another
+					Receipt</button>
+				<a href="/app/stock-confirmation" class="sc-btn sc-btn-secondary w-100">Go to Desk</a>
+			</div>
+		</div>
+	</div>
+
+	<!-- 9. Split Row Bottom Sheet Modal -->
+	<div class="sc-modal-backdrop" id="modal-split" style="display: none;">
+		<div class="sc-modal-sheet">
+			<div class="sc-sheet-top">
+				<div class="sc-sheet-header">
+					<h3 class="sc-modal-title">⚡ Split Item Across Bins</h3>
+					<span class="sc-sheet-sub">Allocate quantity to another storage location</span>
+				</div>
+				<button class="sc-sheet-close-btn" id="btn-close-split" type="button">✕</button>
+			</div>
+
+			<div class="sc-sheet-body">
+				<div class="sc-split-item-banner" id="split-item-name">Loading Item...</div>
+
+				<div class="sc-field-group">
+					<label class="sc-field-label">Current Row Quantity</label>
+					<input type="text" id="split-current-qty-display" class="sc-form-input sc-input-readonly" readonly>
+				</div>
+
+				<div class="sc-field-group">
+					<label class="sc-field-label">Quantity to Split into New Row</label>
+					<input type="number" id="split-qty-input" class="sc-form-input font-bold" min="1" step="any"
+						placeholder="Enter split qty">
+				</div>
+
+				<div class="sc-field-group">
+					<label class="sc-field-label">Next Target Storage Bin</label>
+					<div class="sc-bin-preview" id="split-next-bin-display">Loading next priority bin...</div>
+				</div>
+
+				<button class="sc-btn sc-btn-primary w-100 mt-3" id="btn-confirm-split-action" type="button">
+					Confirm Split
+				</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<!-- Camera barcode scanner library -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<style>
+	/* ======================================================== */
+	/* GLOBAL RESETS & MOBILE TOUCH ADAPTATIONS                 */
+	/* ======================================================== */
+	:root {
+		--sc-bg: #f8fafc;
+		--sc-card: #ffffff;
+		--sc-border: #e2e8f0;
+		--sc-border-focus: #2563eb;
+		--sc-text-main: #0f172a;
+		--sc-text-muted: #64748b;
+		--sc-primary: #2563eb;
+		--sc-primary-hover: #1d4ed8;
+		--sc-primary-subtle: #eff6ff;
+		--sc-success: #15803d;
+		--sc-success-bg: #dcfce7;
+		--sc-success-border: #86efac;
+		--sc-warning: #b45309;
+		--sc-warning-bg: #fef3c7;
+		--sc-danger: #dc2626;
+		--sc-danger-bg: #fee2e2;
+		--sc-radius: 14px;
+		--sc-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.03);
+	}
+
+	/* Reset Frappe Web Containers to ensure true edge-to-edge mobile UI */
+	html,
+	body {
+		margin: 0 !important;
+		padding: 0 !important;
+		background-color: var(--sc-bg) !important;
+		color: var(--sc-text-main) !important;
+		font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+		font-size: 15px !important;
+		line-height: 1.4 !important;
+		-webkit-font-smoothing: antialiased;
+		-webkit-tap-highlight-color: transparent;
+		overscroll-behavior-y: contain;
+		-webkit-text-size-adjust: 100%;
+		overflow-x: hidden;
+	}
+
+	.page-content-wrapper,
+	.page_content,
+	main.container,
+	.web-page-container {
+		padding: 0 !important;
+		margin: 0 !important;
+		max-width: 100% !important;
+		width: 100% !important;
+		background: transparent !important;
+	}
+
+	.page-breadcrumbs,
+	.page-header-wrapper,
+	.page-footer {
+		display: none !important;
+	}
+
+	/* Eliminate 300ms mobile tap delay */
+	button,
+	input,
+	select,
+	a,
+	.sc-table-row,
+	.sc-icon-btn {
+		touch-action: manipulation;
+		box-sizing: border-box;
+	}
+
+	/* ======================================================== */
+	/* APP SHELL & WRAPPER                                      */
+	/* ======================================================== */
+	.sc-mobile-root {
+		width: 100%;
+		max-width: 580px;
+		margin: 0 auto;
+		min-height: 100vh;
+		min-height: -webkit-fill-available;
+		display: flex;
+		flex-direction: column;
+		background-color: var(--sc-bg);
+		padding-bottom: calc(160px + env(safe-area-inset-bottom, 20px));
+		position: relative;
+	}
+
+	/* ======================================================== */
+	/* 1. TOP APP BAR                                           */
+	/* ======================================================== */
+	.sc-app-bar {
+		position: sticky;
+		top: 0;
+		z-index: 100;
+		background: rgba(255, 255, 255, 0.94);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		border-bottom: 1px solid var(--sc-border);
+		padding: max(10px, env(safe-area-inset-top, 10px)) 14px 10px 14px;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+	}
+
+	.sc-bar-left {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+
+	.sc-icon-btn {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 38px;
+		height: 38px;
+		min-width: 38px;
+		border-radius: 10px;
+		color: var(--sc-text-muted);
+		background: #f1f5f9;
+		text-decoration: none;
+		border: 1px solid var(--sc-border);
+		transition: background 0.15s ease, transform 0.1s ease;
+	}
+
+	.sc-icon-btn:active {
+		transform: scale(0.94);
+		background: #e2e8f0;
+	}
+
+	.sc-title-wrap {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sc-app-title {
+		font-size: 1.05rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		margin: 0;
+		line-height: 1.15;
+		letter-spacing: -0.2px;
+	}
+
+	.sc-app-subtitle {
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--sc-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		margin-top: 2px;
+	}
+
+	.sc-live-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 4px 10px;
+		border-radius: 20px;
+		background: #dcfce7;
+		color: #15803d;
+		border: 1px solid #bbf7d0;
+	}
+
+	.sc-pulse-dot {
+		width: 7px;
+		height: 7px;
+		border-radius: 50%;
+		background-color: #16a34a;
+		display: inline-block;
+		box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.25);
+	}
+
+	/* ======================================================== */
+	/* 2. MAIN SCROLL CONTAINER                                 */
+	/* ======================================================== */
+	.sc-main-container {
+		padding: 12px 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		flex: 1;
+	}
+
+	/* Card Base */
+	.sc-card {
+		background: var(--sc-card);
+		border: 1px solid var(--sc-border);
+		border-radius: var(--sc-radius);
+		padding: 14px;
+		box-shadow: var(--sc-shadow);
+	}
+
+	.sc-card-label {
+		display: flex;
+		align-items: center;
+		font-size: 0.75rem;
+		font-weight: 800;
+		color: var(--sc-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.6px;
+		margin-bottom: 8px;
+	}
+
+	.sc-card-hint {
+		font-size: 0.73rem;
+		color: var(--sc-text-muted);
+		margin-top: 8px;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	/* Input Row & Form Controls */
+	.sc-input-row {
+		display: flex;
+		gap: 8px;
+		align-items: stretch;
+	}
+
+	.sc-select-wrapper {
+		flex: 1;
+		position: relative;
+	}
+
+	.sc-form-select,
+	.sc-form-input {
+		width: 100%;
+		height: 48px;
+		min-height: 48px;
+		padding: 10px 12px;
+		border: 1.5px solid var(--sc-border);
+		border-radius: 10px;
+		font-size: 16px !important;
+		font-weight: 600;
+		background: #ffffff;
+		color: var(--sc-text-main);
+		transition: border-color 0.15s ease, box-shadow 0.15s ease;
+		appearance: none;
+		-webkit-appearance: none;
+	}
+
+	.sc-select-wrapper::after {
+		content: "";
+		position: absolute;
+		right: 14px;
+		top: 50%;
+		transform: translateY(-50%);
+		width: 0;
+		height: 0;
+		border-left: 5px solid transparent;
+		border-right: 5px solid transparent;
+		border-top: 6px solid var(--sc-text-muted);
+		pointer-events: none;
+	}
+
+	.sc-form-select:focus,
+	.sc-form-input:focus {
+		outline: none;
+		border-color: var(--sc-border-focus);
+		box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+	}
+
+	.sc-btn {
+		height: 48px;
+		min-height: 48px;
+		padding: 0 18px;
+		font-size: 0.95rem;
+		font-weight: 700;
+		border-radius: 10px;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: none;
+		transition: transform 0.1s ease, background 0.15s ease;
+	}
+
+	.sc-btn:active {
+		transform: scale(0.96);
+	}
+
+	.sc-btn-primary {
+		background: var(--sc-primary);
+		color: #ffffff;
+	}
+
+	.sc-btn-primary:active {
+		background: var(--sc-primary-hover);
+	}
+
+	.sc-btn-secondary {
+		background: #f1f5f9;
+		color: var(--sc-text-main);
+		border: 1px solid var(--sc-border);
+		text-decoration: none;
+	}
+
+	/* ======================================================== */
+	/* 3. ACTIVE RECEIPT STRIP                                  */
+	/* ======================================================== */
+	.sc-receipt-strip {
+		background: #eff6ff;
+		border: 1.5px solid #bfdbfe;
+		border-radius: var(--sc-radius);
+		padding: 12px 14px;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		box-shadow: var(--sc-shadow);
+	}
+
+	.sc-strip-content {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sc-strip-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		color: #3b82f6;
+		letter-spacing: 0.6px;
+	}
+
+	.sc-strip-name {
+		font-size: 1rem;
+		font-weight: 800;
+		color: #1e40af;
+		margin-top: 1px;
+	}
+
+	.sc-strip-supplier {
+		font-size: 0.82rem;
+		font-weight: 600;
+		color: #2563eb;
+		margin-top: 1px;
+	}
+
+	.sc-strip-change-btn {
+		background: #ffffff;
+		border: 1px solid #bfdbfe;
+		color: #1d4ed8;
+		font-size: 0.8rem;
+		font-weight: 700;
+		padding: 6px 12px;
+		border-radius: 8px;
+		cursor: pointer;
+		transition: transform 0.1s ease;
+	}
+
+	.sc-strip-change-btn:active {
+		transform: scale(0.95);
+		background: #dbeafe;
+	}
+
+	/* ======================================================== */
+	/* 4. BARCODE SCANNER COMPONENT (Sticky on Mobile)          */
+	/* ======================================================== */
+	.sc-scanner-card {
+		position: sticky;
+		top: 54px;
+		z-index: 90;
+		background: #ffffff;
+		border: 2px solid var(--sc-primary);
+		border-radius: var(--sc-radius);
+		padding: 4px 6px;
+		box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+	}
+
+	.sc-scanner-wrap {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 46px;
+	}
+
+	.sc-scanner-icon {
+		color: var(--sc-primary);
+		flex-shrink: 0;
+		margin-left: 6px;
+	}
+
+	.sc-scanner-input {
+		flex: 1;
+		border: none;
+		font-size: 16px !important;
+		font-weight: 700;
+		color: var(--sc-text-main);
+		padding: 8px 0;
+		background: transparent;
+		height: 42px;
+	}
+
+	.sc-scanner-input:focus {
+		outline: none;
+	}
+
+	.sc-cam-btn {
+		background: #f1f5f9;
+		border: 1px solid var(--sc-border);
+		border-radius: 10px;
+		font-size: 1.15rem;
+		width: 42px;
+		height: 42px;
+		min-width: 42px;
+		cursor: pointer;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		transition: transform 0.1s ease;
+	}
+
+	.sc-cam-btn:active {
+		transform: scale(0.94);
+		background: #e2e8f0;
+	}
+
+	.sc-camera-box {
+		padding: 10px 4px 6px 4px;
+		border-top: 1px solid var(--sc-border);
+		margin-top: 6px;
+	}
+
+	.sc-qr-reader {
+		width: 100%;
+		border-radius: 10px;
+		overflow: hidden;
+	}
+
+	.sc-btn-cancel-cam {
+		width: 100%;
+		background: #fee2e2;
+		color: #dc2626;
+		border: none;
+		padding: 10px;
+		border-radius: 8px;
+		font-weight: 700;
+		font-size: 0.88rem;
+		margin-top: 8px;
+		cursor: pointer;
+	}
+
+	/* ======================================================== */
+	/* 5. FEEDBACK FLASH ALERT                                  */
+	/* ======================================================== */
+	.sc-flash-alert {
+		border-radius: 10px;
+		padding: 10px 14px;
+		font-size: 0.88rem;
+		font-weight: 700;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		animation: scFadeIn 0.2s ease-in;
+	}
+
+	.sc-flash-alert.success {
+		background: var(--sc-success-bg);
+		color: var(--sc-success);
+		border: 1.5px solid var(--sc-success-border);
+	}
+
+	.sc-flash-alert.error {
+		background: var(--sc-danger-bg);
+		color: var(--sc-danger);
+		border: 1.5px solid #fecaca;
+	}
+
+	@keyframes scFadeIn {
+		from {
+			opacity: 0;
+			transform: translateY(-4px);
+		}
+
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+
+	/* ======================================================== */
+	/* 6. CHILD TABLE SECTION & ITEM CARDS                      */
+	/* ======================================================== */
+	.sc-table-section {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	.sc-section-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding: 0 4px;
+	}
+
+	.sc-header-left {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+	}
+
+	.sc-section-title {
+		font-size: 0.78rem;
+		font-weight: 800;
+		color: var(--sc-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.6px;
+	}
+
+	.sc-items-badge {
+		font-size: 0.72rem;
+		font-weight: 800;
+		background: #e2e8f0;
+		color: var(--sc-text-main);
+		padding: 2px 7px;
+		border-radius: 10px;
+	}
+
+	.sc-progress-chip {
+		font-size: 0.75rem;
+		font-weight: 700;
+		background: #f1f5f9;
+		color: var(--sc-text-muted);
+		padding: 3px 9px;
+		border-radius: 12px;
+		border: 1px solid var(--sc-border);
+		transition: all 0.2s ease;
+	}
+
+	.sc-progress-chip.all-verified {
+		background: var(--sc-success-bg);
+		color: var(--sc-success);
+		border-color: var(--sc-success-border);
+	}
+
+	.sc-child-rows {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-bottom: 120px;
+	}
+
+	/* Mobile Item Card */
+	.sc-item-card {
+		background: #ffffff;
+		border: 1.5px solid var(--sc-border);
+		border-radius: var(--sc-radius);
+		padding: 12px 14px;
+		box-shadow: var(--sc-shadow);
+		transition: all 0.15s ease;
+		cursor: pointer;
+		position: relative;
+		overflow: hidden;
+	}
+
+	/* Selected / Active Scan Target Row */
+	.sc-item-card.row-selected {
+		border-color: var(--sc-primary);
+		box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+		background: #fbfdff;
+	}
+
+	.sc-item-card.row-selected::before {
+		content: "";
+		position: absolute;
+		left: 0;
+		top: 0;
+		bottom: 0;
+		width: 4px;
+		background: var(--sc-primary);
+	}
+
+	/* Fully Verified Row (Green tint) */
+	.sc-item-card.row-verified {
+		border-color: var(--sc-success-border);
+		background: #fcfdfd;
+	}
+
+	.sc-item-card.row-verified.row-selected {
+		border-color: var(--sc-success);
+		box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
+	}
+
+	.sc-item-card.row-verified.row-selected::before {
+		background: var(--sc-success);
+	}
+
+	.sc-item-card.row-highlight {
+		animation: scHighlightFlash 1.4s ease;
+	}
+
+	@keyframes scHighlightFlash {
+		0% {
+			background: #bbf7d0;
+		}
+
+		100% {
+			background: #ffffff;
+		}
+	}
+
+	/* Card Header / Item Name */
+	.sc-row-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		margin-bottom: 10px;
+		gap: 8px;
+	}
+
+	.sc-btn-close-card {
+		background: #f8fafc;
+		border: 1px solid #cbd5e1;
+		color: #64748b;
+		font-size: 1.15rem;
+		font-weight: 700;
+		width: 32px;
+		height: 32px;
+		border-radius: 8px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+		transition: all 0.2s ease;
+		flex-shrink: 0;
+		line-height: 1;
+		padding: 0;
+	}
+
+	.sc-btn-close-card:hover {
+		background: #fee2e2;
+		border-color: #fca5a5;
+		color: #dc2626;
+	}
+
+	.sc-btn-close-card:active {
+		transform: scale(0.92);
+		background: #fecaca;
+		color: #b91c1c;
+	}
+
+	.sc-row-title-area {
+		flex: 1;
+		min-width: 0;
+	}
+
+	.sc-row-badge-line {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-bottom: 3px;
+	}
+
+	.sc-row-index {
+		font-size: 0.72rem;
+		font-weight: 800;
+		color: var(--sc-text-muted);
+		background: #f1f5f9;
+		padding: 2px 6px;
+		border-radius: 5px;
+	}
+
+	.sc-target-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		background: #dbeafe;
+		color: #1e40af;
+		padding: 2px 6px;
+		border-radius: 10px;
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
+
+	.sc-item-title {
+		font-size: 0.98rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		line-height: 1.25;
+		word-break: break-word;
+	}
+
+	.sc-item-code {
+		font-size: 0.78rem;
+		color: var(--sc-text-muted);
+		margin-top: 2px;
+		font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	}
+
+	.sc-uom-chip {
+		font-size: 0.72rem;
+		font-weight: 700;
+		background: #f1f5f9;
+		color: var(--sc-text-muted);
+		padding: 3px 8px;
+		border-radius: 6px;
+		border: 1px solid var(--sc-border);
+		flex-shrink: 0;
+	}
+
+	/* Mobile Fields Grid: Putaway Bin & Quantity */
+	.sc-row-fields {
+		display: grid;
+		grid-template-columns: 1fr 95px;
+		gap: 8px;
+		margin-bottom: 10px;
+	}
+
+	.sc-field-box {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.sc-field-mini-label {
+		font-size: 0.68rem;
+		font-weight: 800;
+		color: var(--sc-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+	}
+
+	.sc-bin-select {
+		height: 44px;
+		min-height: 44px;
+		font-size: 15px !important;
+		font-weight: 700;
+		border: 1.5px solid var(--sc-border);
+		border-radius: 8px;
+		padding: 6px 10px;
+		background: #ffffff;
+		color: var(--sc-text-main);
+		width: 100%;
+		text-overflow: ellipsis;
+	}
+
+	.sc-qty-input {
+		height: 44px;
+		min-height: 44px;
+		font-size: 17px !important;
+		font-weight: 800;
+		text-align: center;
+		border: 1.5px solid var(--sc-border);
+		border-radius: 8px;
+		background: #ffffff;
+		color: var(--sc-text-main);
+		width: 100%;
+	}
+
+	.sc-bin-select:focus,
+	.sc-qty-input:focus {
+		outline: none;
+		border-color: var(--sc-primary);
+		box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+	}
+
+	/* Row Footer: Verification Badges & Actions */
+	.sc-row-footer {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		padding-top: 8px;
+		border-top: 1px dashed var(--sc-border);
+		gap: 6px;
+	}
+
+	.sc-scan-chips {
+		display: flex;
+		gap: 6px;
+		flex-wrap: wrap;
+	}
+
+	.sc-chip {
+		font-size: 0.72rem;
+		font-weight: 700;
+		padding: 3px 8px;
+		border-radius: 6px;
+		background: #f1f5f9;
+		color: var(--sc-text-muted);
+		border: 1px solid var(--sc-border);
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+
+	.sc-chip.sc-verified {
+		background: var(--sc-success-bg);
+		color: var(--sc-success);
+		border-color: var(--sc-success-border);
+	}
+
+	.sc-row-actions {
+		display: flex;
+		gap: 6px;
+	}
+
+	.sc-action-btn {
+		height: 34px;
+		min-height: 34px;
+		font-size: 0.8rem;
+		font-weight: 700;
+		padding: 0 10px;
+		border-radius: 8px;
+		border: 1px solid var(--sc-border);
+		background: #ffffff;
+		color: var(--sc-text-main);
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition: transform 0.1s ease;
+	}
+
+	.sc-action-btn:active {
+		transform: scale(0.95);
+	}
+
+	.sc-btn-split {
+		color: var(--sc-primary);
+		border-color: #bfdbfe;
+		background: #eff6ff;
+	}
+
+	.sc-btn-not-arrived {
+		color: #b45309;
+		border-color: #fde68a;
+		background: #fffbeb;
+	}
+
+	.sc-btn-not-arrived:active {
+		background: #fef3c7;
+	}
+
+	.sc-recheck-alert-badge {
+		font-size: 0.65rem;
+		font-weight: 800;
+		background: #fef3c7;
+		color: #b45309;
+		border: 1px solid #fde68a;
+		padding: 2px 6px;
+		border-radius: 8px;
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+	}
+
+	.sc-btn-delete {
+		color: var(--sc-danger);
+		border-color: #fecaca;
+		background: #fff5f5;
+		width: 34px;
+		padding: 0;
+	}
+
+	/* ======================================================== */
+	/* 7. EMPTY PROMPT STATE                                    */
+	/* ======================================================== */
+	.sc-empty-state {
+		text-align: center;
+		padding: 40px 16px;
+		background: #ffffff;
+		border: 2px dashed var(--sc-border);
+		border-radius: var(--sc-radius);
+		margin-top: 10px;
+	}
+
+	.sc-empty-icon-wrap {
+		width: 64px;
+		height: 64px;
+		border-radius: 50%;
+		background: #f1f5f9;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		margin-bottom: 12px;
+	}
+
+	.sc-empty-icon {
+		font-size: 2rem;
+	}
+
+	.sc-empty-title {
+		font-size: 1rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		margin: 0;
+	}
+
+	.sc-empty-text {
+		font-size: 0.84rem;
+		color: var(--sc-text-muted);
+		margin-top: 6px;
+		max-width: 320px;
+		margin-left: auto;
+		margin-right: auto;
+	}
+
+	/* ======================================================== */
+	/* 8. STICKY SUBMIT FOOTER & CONDITIONAL SUBMIT BUTTON      */
+	/* ======================================================== */
+	.sc-submit-footer {
+		position: fixed;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		background: rgba(255, 255, 255, 0.95);
+		backdrop-filter: blur(10px);
+		-webkit-backdrop-filter: blur(10px);
+		border-top: 1px solid var(--sc-border);
+		padding: 10px 16px;
+		padding-bottom: max(12px, env(safe-area-inset-bottom, 12px));
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.06);
+		z-index: 1000;
+		max-width: 580px;
+		margin: 0 auto;
+	}
+
+	.sc-footer-info {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sc-footer-count {
+		font-size: 0.95rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		transition: color 0.2s ease;
+	}
+
+	.sc-footer-sub {
+		font-size: 0.72rem;
+		color: var(--sc-text-muted);
+		font-weight: 600;
+		transition: color 0.2s ease;
+	}
+
+	/* Submit Button Base */
+	.sc-btn-submit-main {
+		border-radius: 12px;
+		padding: 0 24px;
+		height: 48px;
+		min-height: 48px;
+		font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+		font-size: 1.02rem;
+		font-weight: 800;
+		letter-spacing: 0.4px;
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		transition: all 0.2s ease;
+	}
+
+	/* ACTIVE: Only when ALL items are verified */
+	.sc-btn-submit-main.sc-btn-submit-active {
+		background: #dcfce7 !important;
+		color: #15803d !important;
+		border: 1.5px solid #86efac !important;
+		box-shadow: 0 2px 10px rgba(34, 197, 94, 0.22);
+		cursor: pointer;
+	}
+
+	.sc-btn-submit-main.sc-btn-submit-active:active {
+		transform: scale(0.96);
+		background: #bbf7d0 !important;
+		border-color: #4ade80 !important;
+	}
+
+	/* DISABLED: When any item remains unverified */
+	.sc-btn-submit-main.sc-btn-submit-disabled {
+		background: #f1f5f9 !important;
+		color: #94a3b8 !important;
+		border: 1.5px solid #cbd5e1 !important;
+		box-shadow: none !important;
+		cursor: not-allowed;
+		opacity: 0.85;
+	}
+
+	.sc-btn-submit-main.sc-btn-submit-disabled:active {
+		transform: scale(0.98);
+		background: #fee2e2 !important;
+		border-color: #fca5a5 !important;
+		color: #dc2626 !important;
+	}
+
+	/* ======================================================== */
+	/* 9. MODALS & BOTTOM SHEETS                                */
+	/* ======================================================== */
+	.sc-modal-backdrop {
+		position: fixed;
+		top: 0;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		background: rgba(15, 23, 42, 0.6);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+		display: flex;
+		align-items: flex-end;
+		justify-content: center;
+		z-index: 2000;
+	}
+
+	.sc-modal-sheet {
+		background: #ffffff;
+		border-radius: 20px 20px 0 0;
+		width: 100%;
+		max-width: 520px;
+		padding: 20px 18px max(24px, env(safe-area-inset-bottom, 24px)) 18px;
+		box-shadow: 0 -8px 30px rgba(0, 0, 0, 0.2);
+		animation: scSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+		max-height: 90vh;
+		overflow-y: auto;
+	}
+
+	@keyframes scSlideUp {
+		from {
+			transform: translateY(100%);
+		}
+
+		to {
+			transform: translateY(0);
+		}
+	}
+
+	.sc-sheet-top {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		margin-bottom: 14px;
+	}
+
+	.sc-sheet-header {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.sc-modal-title {
+		font-size: 1.1rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		margin: 0;
+	}
+
+	.sc-sheet-sub {
+		font-size: 0.75rem;
+		color: var(--sc-text-muted);
+		margin-top: 2px;
+	}
+
+	.sc-sheet-close-btn {
+		background: #f1f5f9;
+		border: none;
+		font-size: 1.1rem;
+		color: var(--sc-text-muted);
+		width: 34px;
+		height: 34px;
+		border-radius: 50%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		cursor: pointer;
+	}
+
+	.sc-sheet-close-btn:active {
+		background: #e2e8f0;
+	}
+
+	.sc-split-item-banner {
+		font-weight: 800;
+		font-size: 0.95rem;
+		color: var(--sc-primary);
+		background: #eff6ff;
+		padding: 8px 12px;
+		border-radius: 8px;
+		margin-bottom: 12px;
+		border: 1px solid #bfdbfe;
+	}
+
+	.sc-field-group {
+		margin-bottom: 12px;
+	}
+
+	.sc-field-label {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--sc-text-muted);
+		text-transform: uppercase;
+		letter-spacing: 0.5px;
+		margin-bottom: 4px;
+		display: block;
+	}
+
+	.sc-input-readonly {
+		background: #f8fafc !important;
+		color: var(--sc-text-muted) !important;
+	}
+
+	.sc-bin-preview {
+		background: #f8fafc;
+		border: 1.5px solid #cbd5e1;
+		border-radius: 10px;
+		padding: 10px;
+		font-size: 0.95rem;
+		font-weight: 800;
+		color: var(--sc-text-main);
+		text-align: center;
+	}
+
+	.sc-modal-success-icon {
+		font-size: 3rem;
+		color: #16a34a;
+		margin-bottom: 8px;
+	}
+
+	.sc-modal-text {
+		font-size: 0.92rem;
+		font-weight: 700;
+		color: var(--sc-text-main);
+		margin-top: 4px;
+	}
+
+	.sc-modal-subtext {
+		font-size: 0.8rem;
+		color: var(--sc-text-muted);
+		margin-top: 2px;
+		margin-bottom: 16px;
+	}
+
+	.w-100 {
+		width: 100%;
+	}
+
+	.mb-2 {
+		margin-bottom: 8px;
+	}
+
+	.mt-3 {
+		margin-top: 14px;
+	}
+
+	.font-bold {
+		font-weight: 800 !important;
+	}
+
+	.text-center {
+		text-align: center;
+	}
+
+	/* Tablet/Desktop Modal Adaptation */
+	@media (min-width: 600px) {
+		.sc-modal-backdrop {
+			align-items: center;
+			padding: 16px;
+		}
+
+		.sc-modal-sheet {
+			border-radius: 18px;
+			max-width: 440px;
+			padding: 22px;
+		}
+	}
+</style>
+
+<script>
+	// Handheld Putaway Barcode Controller
+	(function () {
+		let currentPR = null;
+		let prItems = [];
+		let selectedRowIndex = 0;
+		let splitTargetIndex = null;
+		let audioCtx = null;
+		let html5QrCode = null;
+		let isCameraRunning = false;
+
+		function initAudio() {
+			if (!audioCtx) {
+				audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+			}
+			if (audioCtx.state === 'suspended') {
+				audioCtx.resume();
+			}
+		}
+
+		function playBeep(success) {
+			try {
+				initAudio();
+				const osc = audioCtx.createOscillator();
+				const gain = audioCtx.createGain();
+				osc.connect(gain);
+				gain.connect(audioCtx.destination);
+
+				if (success) {
+					// High double-chime ding!
+					osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+					osc.frequency.setValueAtTime(1175, audioCtx.currentTime + 0.08);
+					gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+					gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2);
+					osc.start(audioCtx.currentTime);
+					osc.stop(audioCtx.currentTime + 0.2);
+				} else {
+					// Low industrial buzz
+					osc.type = "sawtooth";
+					osc.frequency.setValueAtTime(240, audioCtx.currentTime);
+					gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+					gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+					osc.start(audioCtx.currentTime);
+					osc.stop(audioCtx.currentTime + 0.25);
+				}
+			} catch (e) {
+				console.log("Audio not available", e);
+			}
+
+			if (navigator.vibrate) {
+				navigator.vibrate(success ? 60 : [100, 60, 100]);
+			}
+		}
+
+		document.addEventListener("DOMContentLoaded", function () {
+			initAudio();
+			loadPendingReceipts();
+			bindEvents();
+
+			// Auto load if PR parameter passed in URL
+			const urlParams = new URLSearchParams(window.location.search);
+			const prParam = urlParams.get("pr");
+			if (prParam) {
+				setTimeout(() => loadReceipt(prParam), 400);
+			}
+		});
+
+		function bindEvents() {
+			// PR dropdown and Load button
+			document.getElementById("btn-load-pr").addEventListener("click", function () {
+				const pr = document.getElementById("select-pr").value;
+				if (pr) loadReceipt(pr);
+			});
+
+			document.getElementById("select-pr").addEventListener("change", function () {
+				const pr = this.value;
+				if (pr) loadReceipt(pr);
+			});
+
+			// Change PR button in strip
+			document.getElementById("btn-change-receipt").addEventListener("click", function () {
+				document.getElementById("card-receipt-select").style.display = "block";
+				document.getElementById("receipt-strip").style.display = "none";
+				document.getElementById("table-section").style.display = "none";
+				document.getElementById("empty-prompt").style.display = "block";
+				document.getElementById("submit-footer").style.display = "none";
+				loadPendingReceipts();
+			});
+
+			// Barcode Scan Input (Hardware gun listener)
+			const scanInput = document.getElementById("barcode-scan-input");
+			scanInput.addEventListener("keydown", function (e) {
+				if (e.key === "Enter") {
+					e.preventDefault();
+					const val = (scanInput.value || "").trim();
+					if (val) {
+						handleScan(val);
+						scanInput.value = "";
+					}
+				}
+			});
+
+			// Submit Stock Confirmation (With strict verification check)
+			document.getElementById("btn-submit-sc").addEventListener("click", submitStockConfirmation);
+
+			// Split modal buttons
+			document.getElementById("btn-close-split").addEventListener("click", closeSplitModal);
+			document.getElementById("btn-confirm-split-action").addEventListener("click", confirmSplitAction);
+
+			// Success modal buttons
+			document.getElementById("btn-next-receipt").addEventListener("click", function () {
+				document.getElementById("modal-success").style.display = "none";
+				document.getElementById("card-receipt-select").style.display = "block";
+				document.getElementById("receipt-strip").style.display = "none";
+				document.getElementById("table-section").style.display = "none";
+				document.getElementById("empty-prompt").style.display = "block";
+				document.getElementById("submit-footer").style.display = "none";
+				loadPendingReceipts();
+			});
+
+			// Camera scanner toggles
+			document.getElementById("btn-cam-scan").addEventListener("click", toggleCamera);
+			document.getElementById("btn-close-cam").addEventListener("click", stopCamera);
+		}
+
+		// 1. Load Pending Receipts into dropdown
+		function loadPendingReceipts() {
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.get_pending_receipts",
+				callback: function (r) {
+					const select = document.getElementById("select-pr");
+					select.innerHTML = '<option value="">-- Choose Purchase Receipt --</option>';
+					if (r.message && r.message.length > 0) {
+						r.message.forEach(pr => {
+							const opt = document.createElement("option");
+							opt.value = pr.name;
+							const supp = pr.supplier ? ` (${pr.supplier})` : "";
+							const items = pr.total_items ? ` • ${pr.total_items} items` : "";
+							opt.textContent = `${pr.name}${supp}${items}`;
+							select.appendChild(opt);
+						});
+					} else {
+						select.innerHTML = '<option value="">No Draft Purchase Receipts Found</option>';
+					}
+				}
+			});
+		}
+
+		// 2. Load PR details & items
+		function loadReceipt(receiptName) {
+			flash("Loading " + receiptName + "...", "success");
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.get_receipt_details",
+				args: { receipt_name: receiptName },
+				callback: function (r) {
+					if (r.message) {
+						currentPR = r.message;
+						prItems = r.message.items || [];
+
+						// Update receipt banner
+						document.getElementById("strip-pr-name").textContent = currentPR.receipt_name;
+						document.getElementById("strip-supplier").textContent = currentPR.supplier ? `Supplier: ${currentPR.supplier}` : "No Supplier";
+
+						document.getElementById("card-receipt-select").style.display = "none";
+						document.getElementById("receipt-strip").style.display = "flex";
+						document.getElementById("empty-prompt").style.display = "none";
+						document.getElementById("table-section").style.display = "flex";
+						document.getElementById("submit-footer").style.display = "flex";
+
+						// Smart Row Selection Priority:
+						// 1. URL focus_item parameter (from Recheck button in PR)
+						// 2. Any item flagged for Recheck (custom_recheck == 1)
+						// 3. First unverified item
+						const urlParams = new URLSearchParams(window.location.search);
+						const focusItem = (urlParams.get("focus_item") || urlParams.get("item") || "").trim();
+						let targetIdx = -1;
+
+						if (focusItem) {
+							const target = focusItem.toLowerCase();
+							targetIdx = prItems.findIndex(i =>
+								(i.item_code && i.item_code.toLowerCase() === target) ||
+								(i.item_name && i.item_name.toLowerCase() === target) ||
+								(i.purchase_receipt_item && i.purchase_receipt_item === focusItem)
+							);
+						}
+
+						// Fallback: If not specified in URL or not found, auto-select item flagged for Recheck!
+						if (targetIdx === -1) {
+							targetIdx = prItems.findIndex(i => Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck");
+						}
+
+						// Fallback: First pending/unverified item
+						if (targetIdx === -1) {
+							targetIdx = prItems.findIndex(i => !isItemVerified(i));
+						}
+
+						if (targetIdx !== -1) {
+							selectedRowIndex = targetIdx;
+						}
+
+						renderChildTable();
+
+						if (prItems[selectedRowIndex]) {
+							setTimeout(() => {
+								highlightRow(selectedRowIndex);
+								const itm = prItems[selectedRowIndex];
+								const isRecheck = Boolean(itm.custom_recheck) || itm.custom_recheck_status === "Needs Recheck";
+								if (isRecheck) {
+									flash(`Targeting Row #${selectedRowIndex + 1}: ${itm.item_code} (Recheck)`, "warning");
+								} else {
+									flash(`Targeting Row #${selectedRowIndex + 1}: ${itm.item_code}`, "success");
+								}
+							}, 300);
+						}
+
+						document.getElementById("barcode-scan-input").focus();
+					}
+				},
+				error: function () {
+					playBeep(false);
+					flash("Failed to load receipt " + receiptName, "error");
+				}
+			});
+		}
+
+		// Check if an item is fully verified (both item and location scanned)
+		function isItemVerified(item) {
+			return Boolean(item && item.item_scanned && item.location_scanned);
+		}
+
+		// 3. Render Child Table Rows & Update Submit Button State
+		function renderChildTable() {
+			const container = document.getElementById("child-table-rows");
+			container.innerHTML = "";
+			document.getElementById("items-count-badge").textContent = prItems.length;
+
+			const isReadOnly = Boolean(currentPR && currentPR.is_read_only);
+			const hasAnyRecheck = prItems.some(i => Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck");
+
+			// Count verified rows
+			let verifiedCount = 0;
+			prItems.forEach(i => {
+				if (isItemVerified(i)) verifiedCount++;
+			});
+
+			const allVerified = (prItems.length > 0 && verifiedCount === prItems.length);
+			const progressChip = document.getElementById("progress-chip");
+			const verifiedText = document.getElementById("verified-count-text");
+			verifiedText.textContent = `${verifiedCount}/${prItems.length} Verified`;
+
+			if (allVerified) {
+				progressChip.classList.add("all-verified");
+			} else {
+				progressChip.classList.remove("all-verified");
+			}
+
+			// Update Submit Button State & Footer Text
+			const submitBtn = document.getElementById("btn-submit-sc");
+			const footerCount = document.getElementById("footer-summary-text");
+			const footerSub = document.getElementById("footer-sub-text");
+
+			if (isReadOnly) {
+				submitBtn.disabled = true;
+				submitBtn.classList.add("sc-btn-submit-disabled");
+				submitBtn.classList.remove("sc-btn-submit-active");
+				submitBtn.textContent = "Already Submitted";
+				footerCount.textContent = "✓ All Items Confirmed";
+				footerCount.style.color = "#15803d";
+				footerSub.textContent = "Putaway confirmation is completed (Read-Only)";
+				footerSub.style.color = "var(--sc-text-muted)";
+			} else if (allVerified) {
+				submitBtn.disabled = false;
+				submitBtn.classList.remove("sc-btn-submit-disabled");
+				submitBtn.classList.add("sc-btn-submit-active");
+				submitBtn.textContent = hasAnyRecheck ? "Submit Recheck" : "Submit";
+				footerCount.textContent = `✓ All ${prItems.length} Items Verified!`;
+				footerCount.style.color = "#15803d";
+				footerSub.textContent = "Ready to submit confirmation";
+				footerSub.style.color = "#15803d";
+			} else {
+				submitBtn.disabled = true;
+				submitBtn.classList.add("sc-btn-submit-disabled");
+				submitBtn.classList.remove("sc-btn-submit-active");
+				submitBtn.textContent = hasAnyRecheck ? "Submit Recheck" : "Submit";
+				footerCount.textContent = `${verifiedCount}/${prItems.length} Verified`;
+				footerCount.style.color = "var(--sc-text-main)";
+				const remaining = prItems.length - verifiedCount;
+				footerSub.textContent = `${remaining} item${remaining > 1 ? 's' : ''} pending verification`;
+				footerSub.style.color = "var(--sc-text-muted)";
+			}
+
+			if (selectedRowIndex >= prItems.length) {
+				selectedRowIndex = 0;
+			}
+
+			prItems.forEach((itm, idx) => {
+				const itmNeedsRecheck = Boolean(itm.custom_recheck) || (itm.custom_recheck_status === "Needs Recheck");
+				// A row is locked if receipt is read-only, OR if recheck is active and this item is NOT in recheck
+				const isRowLocked = isReadOnly || (hasAnyRecheck && !itmNeedsRecheck);
+				const isSelected = (!isRowLocked && idx === selectedRowIndex);
+				const isFullyVerified = isItemVerified(itm);
+
+				const row = document.createElement("div");
+				row.className = `sc-item-card ${isRowLocked ? 'row-readonly row-verified' : (isSelected ? 'row-selected' : '')} ${isFullyVerified ? 'row-verified' : ''}`;
+				row.id = `table-row-${idx}`;
+
+				const isSplitRow = prItems.filter(i => i.item_code === itm.item_code).length > 1;
+
+				let badgeHtml = "";
+				if (hasAnyRecheck) {
+					if (itmNeedsRecheck) {
+						badgeHtml = `<span class="sc-target-badge" style="background:#fef3c7;color:#b45309;border:1px solid #fcd34d;">⚡ RECHECK TARGET</span>`;
+					} else {
+						badgeHtml = `<span class="sc-chip sc-verified" style="background:#dcfce7;color:#15803d;font-weight:700;font-size:0.68rem;padding:2px 7px;">✓ CONFIRMED</span>`;
+					}
+				} else if (isSelected) {
+					badgeHtml = `<span class="sc-target-badge">⚡ TARGET ROW</span>`;
+				}
+
+				row.innerHTML = `
+					<div class="sc-row-header">
+						<div class="sc-row-title-area">
+							<div class="sc-row-badge-line">
+								<span class="sc-row-index">#${idx + 1}</span>
+								${badgeHtml}
+							</div>
+							<div class="sc-item-title">${escapeHtml(itm.item_name || itm.item_code)}</div>
+							<div class="sc-item-code">${escapeHtml(itm.item_code)}</div>
+						</div>
+						${!isRowLocked ? `
+							<button class="sc-btn-close-card" data-idx="${idx}" type="button" title="Item Not Arrived / Coming Later">
+								✕
+							</button>
+						` : ''}
+					</div>
+
+					<div class="sc-row-fields">
+						<div class="sc-field-box">
+							<label class="sc-field-mini-label">Putaway Bin / Warehouse</label>
+							<select class="sc-bin-select" data-idx="${idx}" ${isRowLocked ? 'disabled style="background:#f1f5f9;cursor:not-allowed;color:#475569;"' : ''}>
+								${renderBinOptionsHtml(itm)}
+							</select>
+						</div>
+
+						<div class="sc-field-box">
+							<label class="sc-field-mini-label">Qty (${escapeHtml(itm.uom || 'Nos')})</label>
+							<input type="number" class="sc-qty-input" data-idx="${idx}" 
+								value="${itm.received_qty}" ${isRowLocked ? 'disabled readonly style="background:#f1f5f9;cursor:not-allowed;color:#475569;"' : 'min="0.01" step="any"'}>
+						</div>
+					</div>
+
+					<div class="sc-row-footer">
+						<div class="sc-scan-chips">
+							<span class="sc-chip ${itm.item_scanned ? 'sc-verified' : ''}">
+								${itm.item_scanned ? '✔ Item' : '○ Item'}
+							</span>
+							<span class="sc-chip ${itm.location_scanned ? 'sc-verified' : ''}">
+								${itm.location_scanned ? '✔ Bin' : '○ Bin'}
+							</span>
+						</div>
+
+						<div class="sc-row-actions">
+							${!isRowLocked ? `
+								<button class="sc-action-btn sc-btn-split" data-idx="${idx}" type="button">
+									⚡ Split
+								</button>
+								${isSplitRow && idx > 0 ? `
+									<button class="sc-action-btn sc-btn-delete" data-idx="${idx}" type="button" title="Delete split row">
+										✕
+									</button>
+								` : ''}
+							` : ''}
+						</div>
+					</div>
+				`;
+
+				// Row selection click (only allowed if row is NOT locked)
+				if (!isRowLocked) {
+					row.addEventListener("click", function (e) {
+						if (e.target.closest("button") || e.target.closest("input") || e.target.closest("select")) {
+							return;
+						}
+						selectedRowIndex = idx;
+						renderChildTable();
+						document.getElementById("barcode-scan-input").focus();
+					});
+
+					// Bind quantity change
+					const qtyInput = row.querySelector(".sc-qty-input");
+					if (qtyInput) {
+						qtyInput.addEventListener("change", function () {
+							const newQty = parseFloat(this.value) || 0;
+							prItems[idx].received_qty = newQty;
+						});
+					}
+
+					// Bind bin select
+					const binSelect = row.querySelector(".sc-bin-select");
+					if (binSelect) {
+						binSelect.addEventListener("focus", function () {
+							loadBinOptions(itm.item_code, this, itm.accepted_warehouse);
+						});
+						binSelect.addEventListener("change", function () {
+							const oldWh = (itm.accepted_warehouse || "").trim();
+							const newWh = (this.value || "").trim();
+							if (oldWh !== newWh) {
+								itm.accepted_warehouse = newWh;
+								itm.target_warehouse = newWh;
+								itm.location_scanned = 0; // Reset verification because destination bin changed!
+								renderChildTable();
+								flash(`Row #${idx + 1} bin changed to "${newWh}". Please scan bin barcode to verify.`, "info");
+							}
+						});
+					}
+
+					// Bind split button
+					const splitBtn = row.querySelector(".sc-btn-split");
+					if (splitBtn) {
+						splitBtn.addEventListener("click", function () {
+							openSplitModal(idx);
+						});
+					}
+
+					// Bind delete split row
+					const delBtn = row.querySelector(".sc-btn-delete");
+					if (delBtn) {
+						delBtn.addEventListener("click", function () {
+							deleteRow(idx);
+						});
+					}
+
+					// Bind close button (Item Not Arrived / Coming Later)
+					const closeBtn = row.querySelector(".sc-btn-close-card");
+					if (closeBtn) {
+						closeBtn.addEventListener("click", function (e) {
+							e.stopPropagation();
+							closeItemCard(idx);
+						});
+					}
+				}
+
+				container.appendChild(row);
+			});
+		}
+
+		// Render Putaway Bin options for dropdown
+		function renderBinOptionsHtml(itm) {
+			const currentVal = (itm.accepted_warehouse || itm.target_warehouse || "").trim();
+			let html = "";
+			let hasCurrent = false;
+
+			if (itm.available_bins && itm.available_bins.length) {
+				itm.available_bins.forEach(b => {
+					const val = (b.warehouse || "").trim();
+					const isSel = val.toLowerCase() === currentVal.toLowerCase();
+					if (isSel) hasCurrent = true;
+					html += `<option value="${escapeHtml(val)}" ${isSel ? 'selected' : ''}>${escapeHtml(val)} (P${b.priority || 1})</option>`;
+				});
+			}
+
+			if (!hasCurrent && currentVal) {
+				html = `<option value="${escapeHtml(currentVal)}" selected>${escapeHtml(currentVal)}</option>` + html;
+			} else if (!hasCurrent && !currentVal) {
+				html = `<option value="" selected>-- Select Bin --</option>` + html;
+			}
+			return html;
+		}
+
+		// Escape helper
+		function escapeHtml(str) {
+			if (!str) return "";
+			return String(str)
+				.replace(/&/g, "&amp;")
+				.replace(/</g, "&lt;")
+				.replace(/>/g, "&gt;")
+				.replace(/"/g, "&quot;")
+				.replace(/'/g, "&#039;");
+		}
+
+		// Load warehouse options on click
+		function loadBinOptions(itemCode, selectEl, currentVal) {
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.get_item_bins",
+				args: { item_code: itemCode, company: currentPR.company },
+				callback: function (r) {
+					if (r.message && r.message.length) {
+						selectEl.innerHTML = "";
+						r.message.forEach(loc => {
+							const opt = document.createElement("option");
+							opt.value = loc.default_storage_warehouse;
+							opt.textContent = `${loc.default_storage_warehouse} (P${loc.priority || 1})`;
+							if (loc.default_storage_warehouse === currentVal) opt.selected = true;
+							selectEl.appendChild(opt);
+						});
+					}
+				}
+			});
+		}
+
+		// 4. Barcode Scan Handler (Row-Specific Verification)
+		function handleScan(barcode) {
+			if (!currentPR) {
+				loadReceipt(barcode);
+				return;
+			}
+
+			if (currentPR.is_read_only) {
+				playBeep(false);
+				flash("Scanning disabled: This Purchase Receipt is already submitted.", "warning");
+				return;
+			}
+
+			const hasAnyRecheck = prItems.some(i => Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck");
+
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.resolve_barcode",
+				args: { barcode: barcode, company: currentPR.company },
+				callback: function (r) {
+					const res = r.message;
+					if (!res) {
+						playBeep(false);
+						flash(`Barcode "${barcode}" not recognized.`, "error");
+						return;
+					}
+
+					const selectedItem = prItems[selectedRowIndex] || prItems[0];
+
+					if (res.type === "item") {
+						// In Recheck mode: block scanning items that are already confirmed and NOT in recheck
+						if (hasAnyRecheck) {
+							const isRecheckItem = prItems.some(i => i.item_code === res.item_code && (Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck"));
+							if (!isRecheckItem) {
+								playBeep(false);
+								flash(`"${res.item_code}" is already confirmed. Only recheck items can be scanned.`, "warning");
+								return;
+							}
+						}
+
+						// Check if scanned item matches the selected row
+						if (selectedItem && res.item_code === selectedItem.item_code) {
+							selectedItem.item_scanned = 1;
+							playBeep(true);
+							flash(`Row #${selectedRowIndex + 1}: ${res.item_code} Verified ✔`, "success");
+							if (isItemVerified(selectedItem)) {
+								advanceToNextPendingRow();
+							}
+							renderChildTable();
+							highlightRow(selectedRowIndex);
+						} else {
+							// Find matching row that is in recheck / needs scan
+							const targetIdx = prItems.findIndex(i => i.item_code === res.item_code && !i.item_scanned && (!hasAnyRecheck || i.custom_recheck));
+
+							if (targetIdx !== -1) {
+								selectedRowIndex = targetIdx;
+								prItems[selectedRowIndex].item_scanned = 1;
+								playBeep(true);
+								flash(`Switched to Row #${selectedRowIndex + 1}: ${res.item_code} Verified ✔`, "success");
+								if (isItemVerified(prItems[selectedRowIndex])) {
+									advanceToNextPendingRow();
+								}
+								renderChildTable();
+								highlightRow(selectedRowIndex);
+							} else {
+								playBeep(false);
+								flash(`Scanned item ${res.item_code} does not match Row #${selectedRowIndex + 1}.`, "error");
+							}
+						}
+					} else if (res.type === "warehouse") {
+						// Location scan specifically verifies the selected row's bin
+						if (selectedItem) {
+							const itmNeedsRecheck = Boolean(selectedItem.custom_recheck) || (selectedItem.custom_recheck_status === "Needs Recheck");
+							if (hasAnyRecheck && !itmNeedsRecheck) {
+								playBeep(false);
+								flash(`Row #${selectedRowIndex + 1} is already confirmed. Scan the recheck row bin.`, "warning");
+								return;
+							}
+
+							const currentSelectedBin = (selectedItem.accepted_warehouse || selectedItem.target_warehouse || "").trim();
+							const scannedBin = (res.warehouse || "").trim();
+							const scannedBinName = (res.warehouse_name || "").trim();
+
+							// Strict verification: Scanned bin must match the bin selected in the Putaway Bin dropdown!
+							const isMatch = Boolean(currentSelectedBin) && (
+								currentSelectedBin.toLowerCase() === scannedBin.toLowerCase() ||
+								(scannedBinName && currentSelectedBin.toLowerCase() === scannedBinName.toLowerCase()) ||
+								scannedBin.toLowerCase().startsWith(currentSelectedBin.toLowerCase() + " - ") ||
+								currentSelectedBin.toLowerCase().startsWith(scannedBin.toLowerCase() + " - ")
+							);
+
+							if (isMatch) {
+								selectedItem.location_scanned = 1;
+								playBeep(true);
+								flash(`Row #${selectedRowIndex + 1}: Bin ${currentSelectedBin} Verified ✔`, "success");
+								if (isItemVerified(selectedItem)) {
+									advanceToNextPendingRow();
+								}
+								renderChildTable();
+								highlightRow(selectedRowIndex);
+							} else {
+								// Strictly REJECT if scanned warehouse does not match the selected bin in the selection box!
+								playBeep(false);
+								flash(`❌ Location Mismatch! Row #${selectedRowIndex + 1} requires "${currentSelectedBin || 'None'}". Scanned "${scannedBinName || scannedBin}" does NOT match! Location not verified.`, "error");
+							}
+						}
+					}
+				}
+			});
+		}
+
+		// Auto-advance to next pending/unverified row (restricted to recheck items when in recheck mode)
+		function advanceToNextPendingRow() {
+			const hasAnyRecheck = prItems.some(i => Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck");
+			let nextIdx = prItems.findIndex((itm, i) => i > selectedRowIndex && !isItemVerified(itm) && (!hasAnyRecheck || itm.custom_recheck));
+			if (nextIdx === -1) {
+				nextIdx = prItems.findIndex((itm, i) => i !== selectedRowIndex && !isItemVerified(itm) && (!hasAnyRecheck || itm.custom_recheck));
+			}
+			if (nextIdx !== -1) {
+				selectedRowIndex = nextIdx;
+			}
+		}
+
+		function highlightRow(idx) {
+			const el = document.getElementById(`table-row-${idx}`);
+			if (el) {
+				const topPos = el.offsetTop;
+				const targetScroll = Math.max(0, topPos - 85);
+				window.scrollTo({
+					top: targetScroll,
+					behavior: 'smooth'
+				});
+
+				el.classList.add("row-highlight");
+				setTimeout(() => el.classList.remove("row-highlight"), 1400);
+			}
+		}
+
+		// 5. Split Row Logic
+		function openSplitModal(idx) {
+			splitTargetIndex = idx;
+			const itm = prItems[idx];
+			if (!itm) return;
+
+			document.getElementById("split-item-name").textContent = `${itm.item_name || itm.item_code} (${itm.item_code})`;
+			document.getElementById("split-current-qty-display").value = itm.received_qty;
+
+			const curQty = parseFloat(itm.received_qty) || 1;
+			document.getElementById("split-qty-input").value = curQty > 1 ? Math.floor(curQty / 2) : 1;
+			document.getElementById("split-next-bin-display").textContent = "Finding next bin...";
+
+			document.getElementById("modal-split").style.display = "flex";
+
+			// Query next priority warehouse
+			const usedWhs = prItems.filter(i => i.item_code === itm.item_code).map(i => i.accepted_warehouse);
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.get_next_bin",
+				args: {
+					item_code: itm.item_code,
+					company: currentPR.company,
+					exclude_warehouses: JSON.stringify(usedWhs)
+				},
+				callback: function (r) {
+					if (r.message && r.message.warehouse) {
+						document.getElementById("split-next-bin-display").textContent = r.message.warehouse;
+					} else {
+						document.getElementById("split-next-bin-display").textContent = itm.accepted_warehouse;
+					}
+				}
+			});
+		}
+
+		function closeSplitModal() {
+			document.getElementById("modal-split").style.display = "none";
+			splitTargetIndex = null;
+		}
+
+		function confirmSplitAction() {
+			if (splitTargetIndex === null) return;
+			const itm = prItems[splitTargetIndex];
+			const curQty = parseFloat(itm.received_qty) || 0;
+			const splitQty = parseFloat(document.getElementById("split-qty-input").value) || 0;
+			const nextWh = document.getElementById("split-next-bin-display").textContent;
+
+			if (splitQty <= 0 || splitQty >= curQty) {
+				alert(`Split Qty must be between 1 and ${curQty - 1}`);
+				return;
+			}
+
+			// Adjust current row qty
+			itm.received_qty = curQty - splitQty;
+
+			// Add split row right below (new row starts unverified)
+			const newRow = Object.assign({}, itm, {
+				received_qty: splitQty,
+				accepted_warehouse: nextWh,
+				target_warehouse: nextWh,
+				item_scanned: 0,
+				location_scanned: 0
+			});
+
+			prItems.splice(splitTargetIndex + 1, 0, newRow);
+			closeSplitModal();
+			playBeep(true);
+			flash(`Row split: ${itm.received_qty} & ${splitQty}`, "success");
+			renderChildTable();
+			highlightRow(splitTargetIndex + 1);
+		}
+
+		function deleteRow(idx) {
+			if (confirm("Remove this split row?")) {
+				prItems.splice(idx, 1);
+				renderChildTable();
+			}
+		}
+
+		// Close item card (Item Not Arrived / Coming Later)
+		function closeItemCard(idx) {
+			const itm = prItems[idx];
+			if (!itm) return;
+
+			if (prItems.length <= 1) {
+				flash("Cannot close the only item in receipt. At least one item must remain.", "warning");
+				return;
+			}
+
+			const itemName = itm.item_name || itm.item_code;
+			const confirmClose = confirm(
+				`Mark "${itemName}" as Not Arrived (Coming Later)?\n\n` +
+				`• This item will be excluded from this putaway scan.\n` +
+				`• It will remain pending on the Purchase Order for the next delivery.\n` +
+				`• Supervisor can recheck it later in Purchase Receipt if found.`
+			);
+
+			if (!confirmClose) return;
+
+			frappe.call({
+				method: "warehouse_management_integration.api.recheck.mark_item_not_in_delivery",
+				args: {
+					purchase_receipt: currentPR.receipt_name,
+					item_code: itm.item_code,
+				},
+				callback: function (r) {
+					prItems.splice(idx, 1);
+					if (selectedRowIndex >= prItems.length) {
+						selectedRowIndex = Math.max(0, prItems.length - 1);
+					}
+					playBeep(true);
+					flash(`"${itemName}" marked as Not Arrived (Coming Later) and excluded ✔`, "info");
+					renderChildTable();
+				}
+			});
+		}
+
+		// 6. Submit Stock Confirmation (Enforces all items verified)
+		function submitStockConfirmation() {
+			if (!currentPR || !prItems.length) return;
+
+			// Strict verification validation: All items must have both item_scanned and location_scanned!
+			const unverifiedItems = prItems.filter(i => !isItemVerified(i));
+			if (unverifiedItems.length > 0) {
+				playBeep(false);
+				const remainingCount = unverifiedItems.length;
+				flash(`Cannot Submit: ${remainingCount} item(s) pending verification. Verify all items and bins first.`, "error");
+
+				// Highlight the first unverified row to guide the operator
+				const firstPendingIdx = prItems.indexOf(unverifiedItems[0]);
+				if (firstPendingIdx !== -1) {
+					selectedRowIndex = firstPendingIdx;
+					renderChildTable();
+					highlightRow(firstPendingIdx);
+				}
+				return;
+			}
+
+			const btn = document.getElementById("btn-submit-sc");
+			btn.disabled = true;
+			btn.textContent = "Submitting...";
+
+			frappe.call({
+				method: "warehouse_management_integration.api.mobile_putaway.submit_stock_confirmation",
+				args: {
+					receipt_name: currentPR.receipt_name,
+					items: JSON.stringify(prItems)
+				},
+				callback: function (r) {
+					btn.disabled = false;
+					btn.textContent = "Submit";
+
+					if (r.message && r.message.success) {
+						playBeep(true);
+						document.getElementById("success-sc-id").textContent = `Stock Confirmation ${r.message.stock_confirmation} submitted!`;
+						document.getElementById("success-pr-text").textContent = `Linked Purchase Receipt ${r.message.purchase_receipt} updated with confirmed putaway bins.`;
+						document.getElementById("modal-success").style.display = "flex";
+					} else {
+						playBeep(false);
+						alert("Submission failed: " + (r.message ? r.message.message : "Error"));
+					}
+				},
+				error: function (err) {
+					btn.disabled = false;
+					btn.textContent = "Submit";
+					playBeep(false);
+					alert("Server communication error: " + (err.message || "Failed to submit"));
+				}
+			});
+		}
+
+		// Helper: Flash message
+		function flash(msg, type) {
+			const el = document.getElementById("flash-alert");
+			el.className = `sc-flash-alert ${type}`;
+			document.getElementById("flash-icon").textContent = type === "success" ? "✔" : "✖";
+			document.getElementById("flash-msg").textContent = msg;
+			el.style.display = "flex";
+			setTimeout(() => {
+				el.style.display = "none";
+			}, 3200);
+		}
+
+		// Camera functions
+		function toggleCamera() {
+			if (isCameraRunning) stopCamera();
+			else startCamera();
+		}
+
+		function startCamera() {
+			const container = document.getElementById("camera-box");
+			container.style.display = "block";
+			html5QrCode = new Html5Qrcode("qr-reader");
+			html5QrCode.start(
+				{ facingMode: "environment" },
+				{ fps: 10, qrbox: { width: 220, height: 220 } },
+				(decodedText) => {
+					stopCamera();
+					handleScan(decodedText);
+				},
+				() => { }
+			).then(() => {
+				isCameraRunning = true;
+			}).catch(err => {
+				alert("Camera not accessible: " + err);
+				container.style.display = "none";
+			});
+		}
+
+		function stopCamera() {
+			if (html5QrCode && isCameraRunning) {
+				html5QrCode.stop().then(() => {
+					html5QrCode.clear();
+					isCameraRunning = false;
+					document.getElementById("camera-box").style.display = "none";
+				}).catch(e => console.error(e));
+			} else {
+				document.getElementById("camera-box").style.display = "none";
+			}
+		}
+
+	})();
+</script>
+{% endblock %}
