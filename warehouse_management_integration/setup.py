@@ -83,6 +83,17 @@ def setup_custom_fields():
 				"insert_after": "custom_recheck_status",
 			},
 		],
+		"UOM Conversion Detail": [
+			{
+				"fieldname": "custom_print_label",
+				"label": "Print Label",
+				"fieldtype": "Check",
+				"default": "0",
+				"in_list_view": 1,
+				"columns": 1,
+				"insert_after": "conversion_factor",
+			},
+		],
 	}
 
 	create_custom_fields(custom_fields, ignore_validate=True, update=True)
@@ -94,6 +105,8 @@ def ensure_custom_fields(doc=None, method=None):
 		if not frappe.db.exists("Custom Field", "Item-custom_storage_locations"):
 			setup_custom_fields()
 		elif not frappe.db.exists("Custom Field", "Purchase Receipt-custom_recheck_items"):
+			setup_custom_fields()
+		elif not frappe.db.exists("Custom Field", "UOM Conversion Detail-custom_print_label"):
 			setup_custom_fields()
 	except Exception:
 		pass
