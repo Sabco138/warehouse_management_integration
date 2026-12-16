@@ -1,13 +1,68 @@
 // Copyright (c) 2026, Angel and contributors
 // For license information, please see license.txt
 
+function apply_item_warehouse_query(frm) {
+	// Filter Accepted Warehouse based on the Item Master's Warehouse tab (Storage Locations).
+	// Must run in setup/onload/refresh so it overrides ERPNext erpnext.queries.setup_queries().
+	frm.set_query("warehouse", "items", function (doc, cdt, cdn) {
+		let row = (locals[cdt] && locals[cdt][cdn]) || (cdt && cdn ? frappe.get_doc(cdt, cdn) : null);
+		return {
+			query: "warehouse_management_integration.api.item.get_item_warehouses_query",
+			filters: {
+				item_code: row ? row.item_code : "",
+				company: (doc && doc.company) || frm.doc.company || undefined,
+			},
+		};
+	});
+}
+
 frappe.ui.form.on("Purchase Receipt", {
+	setup: function (frm) {
+		apply_item_warehouse_query(frm);
+	},
+
+	onload: function (frm) {
+		apply_item_warehouse_query(frm);
+	},
+
 	refresh: function (frm) {
+		apply_item_warehouse_query(frm);
 		setup_recheck_menu(frm);
 		auto_sync_recheck_items(frm);
 		if (frm.fields_dict.custom_recheck_items?.grid) {
 			frm.fields_dict.custom_recheck_items.grid.cannot_add_rows = true;
 		}
+	},
+});
+
+frappe.ui.form.on("Purchase Receipt Item", {
+	item_code: function (frm, cdt, cdn) {
+		let row = locals[cdt] && locals[cdt][cdn];
+		if (!row || !row.item_code) return;
+
+		// Preserve warehouse already mapped from Purchase Order unless blank
+		if (row.purchase_order && row.warehouse) return;
+
+		// Use frappe.after_ajax to ensure standard get_item_details has completed,
+		// then apply the Item Master's configured Storage Location based on priority.
+		frappe.after_ajax(function () {
+			let current_row = locals[cdt] && locals[cdt][cdn];
+			if (!current_row || !current_row.item_code) return;
+			if (current_row.purchase_order && current_row.warehouse) return;
+
+			frappe.call({
+				method: "warehouse_management_integration.api.item.get_item_default_storage_warehouse",
+				args: {
+					item_code: current_row.item_code,
+					company: frm.doc.company,
+				},
+				callback: function (r) {
+					if (r && r.message && current_row.warehouse !== r.message) {
+						frappe.model.set_value(cdt, cdn, "warehouse", r.message);
+					}
+				},
+			});
+		});
 	},
 });
 
