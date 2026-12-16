@@ -163,6 +163,7 @@ doc_events = {
 	},
 	"Purchase Receipt": {
 		"onload": "warehouse_management_integration.setup.ensure_custom_fields",
+		"before_validate": "warehouse_management_integration.api.purchase_order.set_purchase_receipt_storage_locations",
 		"validate": "warehouse_management_integration.api.recheck.sync_pr_recheck_items_on_save",
 	},
 	"Quotation": {
