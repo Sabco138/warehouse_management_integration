@@ -1,6 +1,8 @@
 # Copyright (c) 2026, Angel and contributors
 # For license information, please see license.txt
 
+import re
+
 import frappe
 from frappe import _
 from frappe.model.document import Document
@@ -122,11 +124,13 @@ class StockConfirmation(Document):
 			)
 
 	def on_submit(self):
-		self.db_set("status", "Confirmed")
+		if self.meta.has_field("status"):
+			self.db_set("status", "Confirmed")
 		self.update_purchase_receipt()
 
 	def on_cancel(self):
-		self.db_set("status", "Cancelled")
+		if self.meta.has_field("status"):
+			self.db_set("status", "Cancelled")
 
 	def update_purchase_receipt(self):
 		if not self.get("purchase_receipt"):
@@ -399,6 +403,15 @@ def resolve_scanned_barcode(barcode, company=None):
 			"batch_no": batch.batch_no,
 			"barcode": barcode,
 		}
+
+	# 6. Support formatted multi-field Location QR strings (e.g. "Item: ... | Location: BIN-A-1 - SB")
+	loc_match = re.search(r"(?:^|\|)\s*Location\s*:\s*([^|]+)", barcode, re.IGNORECASE)
+	if loc_match:
+		loc_val = loc_match.group(1).strip()
+		if loc_val and loc_val != barcode and loc_val.lower() != "not assigned":
+			resolved_loc = resolve_scanned_barcode(loc_val, company)
+			if resolved_loc:
+				return resolved_loc
 
 	return None
 
