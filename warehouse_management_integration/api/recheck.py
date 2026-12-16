@@ -28,7 +28,7 @@ def _sync_recheck_rows_on_doc(pr):
 				"received_qty": flt(row.received_qty),
 				"accepted_warehouse": row.accepted_warehouse,
 				"target_warehouse": row.target_warehouse,
-				"scanned_bin": row.scanned_bin,
+				"scanned_bin": row.get("scanned_bin"),
 				"item_scanned": cint(row.item_scanned),
 				"location_scanned": cint(row.location_scanned),
 			}
