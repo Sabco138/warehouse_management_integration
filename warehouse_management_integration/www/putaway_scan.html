@@ -1657,7 +1657,8 @@
 				footerSub.textContent = "Ready to submit confirmation";
 				footerSub.style.color = "#15803d";
 			} else {
-				submitBtn.disabled = true;
+				// Keep clickable so tapping Submit on HHT flashes pending verification guidance
+				submitBtn.disabled = false;
 				submitBtn.classList.add("sc-btn-submit-disabled");
 				submitBtn.classList.remove("sc-btn-submit-active");
 				submitBtn.textContent = hasAnyRecheck ? "Submit Recheck" : "Submit";
@@ -2130,8 +2131,40 @@
 		}
 
 		// 6. Submit Stock Confirmation (Enforces all items verified)
+		let isSubmittingSC = false;
+
+		function extractFrappeErrorMessage(err) {
+			try {
+				const payload = (err && err.responseJSON) || err || {};
+				if (payload._server_messages) {
+					const msgs = JSON.parse(payload._server_messages);
+					if (Array.isArray(msgs) && msgs.length) {
+						const parsed = typeof msgs[0] === "string" ? JSON.parse(msgs[0]) : msgs[0];
+						if (parsed && parsed.message) {
+							return String(parsed.message).replace(/<[^>]*>/g, " ").trim();
+						}
+					}
+				}
+				if (payload.exception) {
+					return String(payload.exception).split("\n")[0];
+				}
+				if (payload.message) {
+					return String(payload.message);
+				}
+			} catch (e) {
+				// ignore parse issues
+			}
+			return "Failed to submit confirmation";
+		}
+
 		function submitStockConfirmation() {
-			if (!currentPR || !prItems.length) return;
+			if (!currentPR || !prItems.length || isSubmittingSC) return;
+
+			if (currentPR.is_read_only) {
+				playBeep(false);
+				flash("Putaway confirmation is already submitted (Read-Only).", "warning");
+				return;
+			}
 
 			// Strict verification validation: All items must have both item_scanned and location_scanned!
 			const unverifiedItems = prItems.filter(i => !isItemVerified(i));
@@ -2151,6 +2184,9 @@
 			}
 
 			const btn = document.getElementById("btn-submit-sc");
+			const hasAnyRecheck = prItems.some(i => Boolean(i.custom_recheck) || i.custom_recheck_status === "Needs Recheck");
+			const idleLabel = hasAnyRecheck ? "Submit Recheck" : "Submit";
+			isSubmittingSC = true;
 			btn.disabled = true;
 			btn.textContent = "Submitting...";
 
@@ -2161,8 +2197,9 @@
 					items: JSON.stringify(prItems)
 				},
 				callback: function (r) {
+					isSubmittingSC = false;
 					btn.disabled = false;
-					btn.textContent = "Submit";
+					btn.textContent = idleLabel;
 
 					if (r.message && r.message.success) {
 						playBeep(true);
@@ -2171,14 +2208,15 @@
 						document.getElementById("modal-success").style.display = "flex";
 					} else {
 						playBeep(false);
-						alert("Submission failed: " + (r.message ? r.message.message : "Error"));
+						flash("Submission failed: " + (r.message && r.message.message ? r.message.message : "Error"), "error");
 					}
 				},
 				error: function (err) {
+					isSubmittingSC = false;
 					btn.disabled = false;
-					btn.textContent = "Submit";
+					btn.textContent = idleLabel;
 					playBeep(false);
-					alert("Server communication error: " + (err.message || "Failed to submit"));
+					flash(extractFrappeErrorMessage(err), "error");
 				}
 			});
 		}
