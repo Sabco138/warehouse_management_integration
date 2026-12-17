@@ -45,6 +45,7 @@ frappe.ui.form.on("Internal Material Transfer", {
 					docstatus: 1,
 					status: ["not in", ["Transferred", "Received", "Stopped", "Cancelled"]],
 					per_ordered: ["<", 100],
+					company: frm.doc.company || undefined,
 				},
 			};
 		});
