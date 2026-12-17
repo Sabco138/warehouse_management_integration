@@ -8,6 +8,9 @@ frappe.ui.form.on("Item", {
 	refresh: function (frm) {
 		setup_storage_location_queries(frm);
 	},
+	custom_has_multiple_components: function (frm) {
+		frm.refresh_field("custom_components");
+	},
 });
 
 frappe.ui.form.on("Item Storage Location", {
