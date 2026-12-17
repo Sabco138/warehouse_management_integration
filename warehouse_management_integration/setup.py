@@ -96,6 +96,32 @@ def setup_custom_fields():
 		],
 	}
 
+	if frappe.db.exists("DocType", "Item Component"):
+		custom_fields["Item"].extend([
+			{
+				"fieldname": "custom_components_section",
+				"label": "Components",
+				"fieldtype": "Section Break",
+				"insert_after": "uoms",
+			},
+			{
+				"fieldname": "custom_has_multiple_components",
+				"label": "Has Multiple Components",
+				"fieldtype": "Check",
+				"default": "0",
+				"insert_after": "custom_components_section",
+			},
+			{
+				"fieldname": "custom_components",
+				"label": "Components",
+				"fieldtype": "Table",
+				"options": "Item Component",
+				"depends_on": "eval:doc.custom_has_multiple_components == 1",
+				"mandatory_depends_on": "eval:doc.custom_has_multiple_components == 1",
+				"insert_after": "custom_has_multiple_components",
+			},
+		])
+
 	create_custom_fields(custom_fields, ignore_validate=True, update=True)
 
 
@@ -103,6 +129,10 @@ def ensure_custom_fields(doc=None, method=None):
 	"""Hook to ensure custom fields exist in the database."""
 	try:
 		if not frappe.db.exists("Custom Field", "Item-custom_storage_locations"):
+			setup_custom_fields()
+		elif frappe.db.exists("DocType", "Item Component") and not frappe.db.exists(
+			"Custom Field", "Item-custom_has_multiple_components"
+		):
 			setup_custom_fields()
 		elif not frappe.db.exists("Custom Field", "Purchase Receipt-custom_recheck_items"):
 			setup_custom_fields()
