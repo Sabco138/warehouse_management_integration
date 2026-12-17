@@ -17,6 +17,9 @@ fixtures = [
 					"custom_warehouse_tab",
 					"custom_storage_locations_section",
 					"custom_storage_locations",
+					"custom_components_section",
+					"custom_has_multiple_components",
+					"custom_components",
 				],
 			],
 		],
@@ -156,7 +159,10 @@ after_migrate = "warehouse_management_integration.setup.setup_custom_fields"
 doc_events = {
 	"Item": {
 		"onload": "warehouse_management_integration.setup.ensure_custom_fields",
-		"validate": "warehouse_management_integration.api.item.validate_item_warehouses",
+		"validate": [
+			"warehouse_management_integration.api.item.validate_item_warehouses",
+			"warehouse_management_integration.api.item.validate_item_components",
+		],
 	},
 	"Purchase Order": {
 		"validate": "warehouse_management_integration.api.purchase_order.set_purchase_order_storage_locations",
