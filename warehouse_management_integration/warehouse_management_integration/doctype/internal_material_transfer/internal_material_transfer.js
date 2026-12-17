@@ -47,13 +47,13 @@ frappe.ui.form.on("Internal Material Transfer", {
 			};
 		});
 
-		// Filter Material Request: Purchase Purpose, Submitted, and not fully ordered/transferred
+		// Filter Material Request: Material Transfer Purpose, Submitted, and not fully transferred
 		frm.set_query("material_request", function () {
 			return {
 				filters: {
-					material_request_type: "Purchase",
+					material_request_type: "Material Transfer",
 					docstatus: 1,
-					status: ["not in", ["Ordered", "Transferred", "Received", "Stopped", "Cancelled"]],
+					status: ["not in", ["Transferred", "Received", "Stopped", "Cancelled"]],
 					per_ordered: ["<", 100],
 					company: frm.doc.company || undefined,
 				},
