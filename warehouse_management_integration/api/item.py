@@ -3,7 +3,7 @@
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 
 @frappe.whitelist()
@@ -169,7 +169,7 @@ def get_item_warehouses_query(doctype, txt, searchfield, start, page_len, filter
 
 
 def _get_selling_warehouses_base_rows(item_code, company=None):
-	from frappe.utils import cint
+	from frappe.utils import cint, flt
 
 	if not item_code:
 		return [], False
@@ -216,7 +216,7 @@ def _get_selling_warehouses_base_rows(item_code, company=None):
 
 @frappe.whitelist()
 def get_item_selling_storage_warehouse(item_code, company=None):
-	from frappe.utils import cint
+	from frappe.utils import cint, flt
 
 	if not item_code:
 		return None
@@ -235,7 +235,7 @@ def get_item_selling_storage_warehouse(item_code, company=None):
 @frappe.whitelist()
 @frappe.validate_and_sanitize_search_inputs
 def get_item_selling_warehouses_query(doctype, txt, searchfield, start, page_len, filters):
-	from frappe.utils import cint
+	from frappe.utils import cint, flt
 
 	if isinstance(filters, str):
 		filters = frappe.parse_json(filters) or {}
@@ -508,3 +508,55 @@ def validate_item_warehouses(doc, method=None):
 							row.warehouse_group,
 						)
 					)
+
+
+def validate_item_components(doc, method=None):
+	"""Validate custom_components when custom_has_multiple_components is enabled."""
+	if not cint(doc.get("custom_has_multiple_components")):
+		return
+
+	components = doc.get("custom_components") or []
+	if not components:
+		frappe.throw(
+			_("Please add at least one component when 'Has Multiple Components' is checked.")
+		)
+
+	seen_names = set()
+	for row in components:
+		name = (row.get("component_name") or "").strip()
+		if not name:
+			frappe.throw(_("Row {0}: Component Name is mandatory.").format(row.idx))
+		row.component_name = name
+
+		key = name.lower()
+		if key in seen_names:
+			frappe.throw(
+				_("Row {0}: Duplicate Component Name <b>{1}</b>.").format(row.idx, name)
+			)
+		seen_names.add(key)
+
+		if flt(row.get("box_qty")) < 0:
+			frappe.throw(
+				_("Row {0}: Box Qty cannot be negative.").format(row.idx)
+			)
+
+
+@frappe.whitelist()
+def get_item_components(item_code):
+	"""Return whether item has multiple components and its component rows."""
+	if not item_code:
+		return {"has_multiple_components": False, "components": []}
+
+	has_multi = cint(
+		frappe.db.get_value("Item", item_code, "custom_has_multiple_components")
+	)
+	if not has_multi:
+		return {"has_multiple_components": False, "components": []}
+
+	components = frappe.get_all(
+		"Item Component",
+		filters={"parent": item_code, "parenttype": "Item"},
+		fields=["name", "component_name", "box_qty"],
+		order_by="idx asc",
+	)
+	return {"has_multiple_components": True, "components": components}
