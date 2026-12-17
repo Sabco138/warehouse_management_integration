@@ -89,9 +89,9 @@ class InternalMaterialTransfer(Document):
 		if mr.docstatus != 1:
 			frappe.throw(_("Material Request {0} must be submitted.").format(self.material_request))
 
-		if mr.material_request_type != "Purchase":
+		if mr.material_request_type != "Material Transfer":
 			frappe.throw(
-				_("Material Request {0} must have Purpose 'Purchase'.").format(
+				_("Material Request {0} must have Purpose 'Material Transfer'.").format(
 					self.material_request
 				)
 			)
