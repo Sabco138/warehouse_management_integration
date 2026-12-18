@@ -105,11 +105,11 @@ frappe.ui.form.on("Internal Material Transfer", {
 							internal_material_transfer: frm.doc.name,
 						},
 						freeze: true,
-						freeze_message: __("Creating & submitting Stock Entry..."),
+						freeze_message: __("Creating Draft Stock Entry..."),
 						callback: function (r) {
 							if (r.message && r.message.stock_entry) {
 								frappe.show_alert({
-									message: __("Stock Entry {0} created and submitted successfully.", [
+									message: __("Draft Stock Entry {0} created.", [
 										r.message.stock_entry,
 									]),
 									indicator: "green",
