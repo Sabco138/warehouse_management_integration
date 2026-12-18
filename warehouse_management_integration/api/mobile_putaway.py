@@ -69,88 +69,104 @@ def get_receipt_details(receipt_name):
 
 	pr_recheck_info = {}
 	for row in pr.items:
-		info = {
+		pr_recheck_info[row.name] = {
 			"custom_recheck": cint(row.get("custom_recheck")),
 			"custom_recheck_status": row.get("custom_recheck_status") or "Pending",
 			"custom_recheck_reason": row.get("custom_recheck_reason") or "",
 		}
-		pr_recheck_info[row.name] = info
-		if row.item_code not in pr_recheck_info:
-			pr_recheck_info[row.item_code] = info
 
 	items_data = []
 	if latest_sc_name:
 		sc_doc = frappe.get_doc("Stock Confirmation", latest_sc_name)
-		for row in sc_doc.items:
-			rec_info = pr_recheck_info.get(row.purchase_receipt_item) or pr_recheck_info.get(row.item_code) or {}
-			is_recheck = bool(rec_info.get("custom_recheck")) or (rec_info.get("custom_recheck_status") == "Needs Recheck")
-
-			target_wh = row.accepted_warehouse or row.target_warehouse
-
-			if is_recheck:
-				# Recheck row: reset verification so scanner requires worker to re-scan item and bin
-				item_scanned = 0
-				location_scanned = 0
-				ver_status = "Pending"
-			elif sc_doc.docstatus == 1:
-				# Non-recheck row from submitted SC: keep fully verified, bin and location verification DO NOT CHANGE
-				item_scanned = 1
-				location_scanned = 1
-				ver_status = "Putaway Verified"
-			else:
-				# Non-recheck row from draft SC: keep current verified state, bin and location verification DO NOT CHANGE
-				item_scanned = cint(row.item_scanned)
-				location_scanned = cint(row.location_scanned)
-				ver_status = row.verification_status or ("Putaway Verified" if item_scanned and location_scanned else "Pending")
-
-			items_data.append({
-				"purchase_receipt_item": row.purchase_receipt_item,
-				"item_code": row.item_code,
-				"item_name": row.item_name,
-				"received_qty": flt(row.received_qty),
-				"pr_received_qty": flt(row.pr_received_qty) or flt(row.received_qty),
-				"accepted_warehouse": target_wh,
-				"target_warehouse": target_wh,
-				"uom": row.uom,
-				"item_scanned": item_scanned,
-				"location_scanned": location_scanned,
-				"verification_status": ver_status,
-				"custom_recheck": 1 if is_recheck else 0,
-				"custom_recheck_status": rec_info.get("custom_recheck_status", "Pending"),
-				"custom_recheck_reason": rec_info.get("custom_recheck_reason", ""),
-			})
-
-		# Also include any PR items that were excluded from SC (e.g. not in delivery) but are now in recheck
-		sc_pr_items = {row.purchase_receipt_item for row in sc_doc.items if row.purchase_receipt_item}
-		sc_item_codes = {row.item_code for row in sc_doc.items if row.item_code}
-
-		for pr_item in pr.items:
-			if pr_item.name not in sc_pr_items and pr_item.item_code not in sc_item_codes:
-				rec_info = pr_recheck_info.get(pr_item.name) or pr_recheck_info.get(pr_item.item_code) or {}
+		if sc_doc.docstatus == 0:
+			for row in sc_doc.items:
+				rec_info = pr_recheck_info.get(row.purchase_receipt_item) or {}
 				is_recheck = bool(rec_info.get("custom_recheck")) or (rec_info.get("custom_recheck_status") == "Needs Recheck")
+				target_wh = row.accepted_warehouse or row.target_warehouse
+
 				if is_recheck:
-					target_wh = pr_item.warehouse or get_item_default_storage_warehouse(pr_item.item_code, company=pr.company)
-					items_data.append({
-						"purchase_receipt_item": pr_item.name,
-						"item_code": pr_item.item_code,
-						"item_name": pr_item.item_name,
-						"received_qty": flt(pr_item.qty),
-						"pr_received_qty": flt(pr_item.qty),
-						"accepted_warehouse": target_wh,
-						"target_warehouse": target_wh,
-						"uom": pr_item.uom or pr_item.stock_uom,
-						"item_scanned": 0,
-						"location_scanned": 0,
-						"verification_status": "Pending",
-						"custom_recheck": 1,
-						"custom_recheck_status": rec_info.get("custom_recheck_status", "Needs Recheck"),
-						"custom_recheck_reason": rec_info.get("custom_recheck_reason", ""),
-					})
+					item_scanned = 0
+					location_scanned = 0
+					ver_status = "Pending"
+				else:
+					item_scanned = cint(row.item_scanned)
+					location_scanned = cint(row.location_scanned)
+					ver_status = row.verification_status or ("Putaway Verified" if item_scanned and location_scanned else "Pending")
+
+				items_data.append({
+					"purchase_receipt_item": row.purchase_receipt_item,
+					"item_code": row.item_code,
+					"item_name": row.item_name,
+					"received_qty": flt(row.received_qty),
+					"pr_received_qty": flt(row.pr_received_qty) or flt(row.received_qty),
+					"accepted_warehouse": target_wh,
+					"target_warehouse": target_wh,
+					"uom": row.uom,
+					"item_scanned": item_scanned,
+					"location_scanned": location_scanned,
+					"verification_status": ver_status,
+					"custom_recheck": 1 if is_recheck else 0,
+					"custom_recheck_status": rec_info.get("custom_recheck_status", "Pending"),
+					"custom_recheck_reason": rec_info.get("custom_recheck_reason", ""),
+				})
+		else:
+			# Submitted SC: match current PR items 1-to-1 so split rows keep their own row identity and status
+			from warehouse_management_integration.api.recheck import (
+				build_sc_lookup_queues,
+				pop_matching_sc_row,
+			)
+
+			sc_by_pr_item, sc_fallback_by_item = build_sc_lookup_queues(sc_doc.items)
+			for pr_item in pr.items:
+				qty = flt(pr_item.qty) or flt(pr_item.received_qty)
+				if qty <= 0:
+					continue
+
+				matched_sc = pop_matching_sc_row(pr_item, sc_by_pr_item, sc_fallback_by_item)
+				rec_info = pr_recheck_info.get(pr_item.name) or {}
+				is_recheck = bool(rec_info.get("custom_recheck")) or (rec_info.get("custom_recheck_status") == "Needs Recheck")
+
+				if is_recheck:
+					target_wh = pr_item.warehouse or (
+						matched_sc.accepted_warehouse or matched_sc.target_warehouse if matched_sc else None
+					) or get_item_default_storage_warehouse(pr_item.item_code, company=pr.company)
+					item_scanned = 0
+					location_scanned = 0
+					ver_status = "Pending"
+				elif matched_sc:
+					target_wh = matched_sc.accepted_warehouse or matched_sc.target_warehouse or pr_item.warehouse
+					item_scanned = 1
+					location_scanned = 1
+					ver_status = "Putaway Verified"
+				else:
+					target_wh = pr_item.warehouse or get_item_default_storage_warehouse(
+						pr_item.item_code, company=pr.company
+					)
+					item_scanned = 0
+					location_scanned = 0
+					ver_status = "Pending"
+
+				items_data.append({
+					"purchase_receipt_item": pr_item.name,
+					"item_code": pr_item.item_code,
+					"item_name": pr_item.item_name,
+					"received_qty": qty,
+					"pr_received_qty": qty,
+					"accepted_warehouse": target_wh,
+					"target_warehouse": target_wh,
+					"uom": pr_item.uom or pr_item.stock_uom,
+					"item_scanned": item_scanned,
+					"location_scanned": location_scanned,
+					"verification_status": ver_status,
+					"custom_recheck": 1 if is_recheck else 0,
+					"custom_recheck_status": rec_info.get("custom_recheck_status", "Pending"),
+					"custom_recheck_reason": rec_info.get("custom_recheck_reason", ""),
+				})
 	else:
 		res = get_items_from_purchase_receipt(receipt_name)
 		raw_items = res.get("items", [])
 		for itm in raw_items:
-			rec_info = pr_recheck_info.get(itm.get("purchase_receipt_item")) or pr_recheck_info.get(itm.get("item_code")) or {}
+			rec_info = pr_recheck_info.get(itm.get("purchase_receipt_item")) or {}
 			is_recheck = bool(rec_info.get("custom_recheck")) or (rec_info.get("custom_recheck_status") == "Needs Recheck")
 			itm["custom_recheck"] = 1 if is_recheck else 0
 			itm["custom_recheck_status"] = rec_info.get("custom_recheck_status", "Pending")
@@ -328,30 +344,39 @@ def submit_stock_confirmation(receipt_name, items):
 	sc_doc.save()
 	sc_doc.submit()
 
-	# Clear recheck status only on PR items that were verified and submitted
+	# Clear recheck status strictly on PR items confirmed in this submission and sync recheck table once
 	try:
-		submitted_pr_items = [row.purchase_receipt_item for row in sc_doc.items if row.purchase_receipt_item]
-		submitted_item_codes = [row.item_code for row in sc_doc.items if row.item_code]
+		from warehouse_management_integration.api.recheck import _sync_recheck_rows_on_doc
 
-		if submitted_pr_items or submitted_item_codes:
-			targets = tuple(set(submitted_pr_items + submitted_item_codes))
-			frappe.db.sql("""
-				UPDATE `tabPurchase Receipt Item`
-				SET custom_recheck = 0, custom_recheck_status = 'Confirmed', custom_recheck_reason = ''
-				WHERE parent = %s AND (name IN %s OR item_code IN %s)
-			""", (receipt_name, targets, targets))
-			frappe.db.commit()
+		submitted_pr_items = {
+			row.purchase_receipt_item for row in sc_doc.items if row.purchase_receipt_item
+		}
+		fallback_item_codes = {
+			row.item_code
+			for row in sc_doc.items
+			if not row.purchase_receipt_item and row.item_code
+		}
 
 		pr_doc = frappe.get_doc("Purchase Receipt", receipt_name)
+		for pr_itm in pr_doc.items:
+			is_confirmed = (pr_itm.name in submitted_pr_items) or (
+				pr_itm.item_code in fallback_item_codes
+			)
+			if is_confirmed:
+				pr_itm.custom_recheck = 0
+				pr_itm.custom_recheck_status = "Confirmed"
+				pr_itm.custom_recheck_reason = ""
+
 		for r in pr_doc.get("custom_recheck_items", []):
-			if r.purchase_receipt_item in submitted_pr_items or r.item_code in submitted_item_codes:
+			if (r.purchase_receipt_item in submitted_pr_items) or (
+				not r.purchase_receipt_item and r.item_code in fallback_item_codes
+			):
 				r.recheck_reason = ""
+
+		_sync_recheck_rows_on_doc(pr_doc)
 		pr_doc.flags.ignore_permissions = True
 		pr_doc.flags.ignore_validate = True
 		pr_doc.save()
-
-		from warehouse_management_integration.api.recheck import sync_pr_recheck_items
-		sync_pr_recheck_items(receipt_name)
 	except Exception as e:
 		frappe.log_error(title="Submit SC PR Sync Error", message=str(e))
 
