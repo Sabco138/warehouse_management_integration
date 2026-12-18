@@ -141,24 +141,43 @@ class StockConfirmation(Document):
 		if pr.docstatus != 0:
 			return
 
-		# Group Stock Confirmation rows by purchase_receipt_item (or item_code)
-		sc_groups = {}
+		# Map SC rows primarily by exact purchase_receipt_item; keep unlinked rows queued by item_code
+		sc_by_pr_item = {}
+		sc_by_item_code = {}
 		for row in self.items:
-			key = row.get("purchase_receipt_item") or row.get("item_code")
-			if key not in sc_groups:
-				sc_groups[key] = []
-			sc_groups[key].append(row)
+			pr_item_key = row.get("purchase_receipt_item")
+			if pr_item_key:
+				sc_by_pr_item.setdefault(pr_item_key, []).append(row)
+			elif row.get("item_code"):
+				sc_by_item_code.setdefault(row.item_code, []).append(row)
 
+		pr_item_names = {pr_item.name for pr_item in pr.items if pr_item.name}
 		updated = False
-		new_pr_rows = []
+		pending_split_links = []
 
-		for pr_item in pr.items:
-			sc_rows = sc_groups.get(pr_item.name) or sc_groups.get(pr_item.item_code)
+		for pr_item in list(pr.items):
+			sc_rows = sc_by_pr_item.get(pr_item.name)
+			if not sc_rows and sc_by_item_code.get(pr_item.item_code):
+				# Consume one unlinked item_code group at a time so duplicate item rows stay independent
+				sc_rows = [sc_by_item_code[pr_item.item_code].pop(0)]
+
 			if not sc_rows:
 				continue
 
-			# 1st SC row updates the existing PR item row
+			# If legacy SC rows share a purchase_receipt_item that already exists as multiple PR rows,
+			# only keep rows not already represented unless this PR row is actually splitting now
 			first_sc_row = sc_rows[0]
+			if not first_sc_row.get("purchase_receipt_item") and pr_item.name:
+				first_sc_row.purchase_receipt_item = pr_item.name
+				if first_sc_row.name:
+					frappe.db.set_value(
+						"Stock Confirmation Item",
+						first_sc_row.name,
+						"purchase_receipt_item",
+						pr_item.name,
+						update_modified=False,
+					)
+
 			target_wh = first_sc_row.get("target_warehouse") or first_sc_row.get(
 				"accepted_warehouse"
 			)
@@ -180,6 +199,14 @@ class StockConfirmation(Document):
 			# If item was split into multiple rows, clone pr_item for subsequent rows
 			if len(sc_rows) > 1:
 				for split_sc_row in sc_rows[1:]:
+					# Guard: if split_sc_row already points to an existing distinct PR row, don't duplicate
+					if (
+						split_sc_row.get("purchase_receipt_item")
+						and split_sc_row.purchase_receipt_item != pr_item.name
+						and split_sc_row.purchase_receipt_item in pr_item_names
+					):
+						continue
+
 					split_wh = split_sc_row.get("target_warehouse") or split_sc_row.get(
 						"accepted_warehouse"
 					)
@@ -208,15 +235,26 @@ class StockConfirmation(Document):
 					item_dict["warehouse"] = split_wh
 					if pr_item.rate:
 						item_dict["amount"] = split_qty * flt(pr_item.rate)
-					new_pr_rows.append(item_dict)
+					appended_pr_row = pr.append("items", item_dict)
+					pending_split_links.append((split_sc_row, appended_pr_row))
 					updated = True
-
-		for new_row_data in new_pr_rows:
-			pr.append("items", new_row_data)
 
 		if updated:
 			pr.flags.ignore_permissions = True
 			pr.save()
+
+			# Link each newly created split PR row back to its Stock Confirmation row 1-to-1
+			for split_sc_row, appended_pr_row in pending_split_links:
+				if appended_pr_row.name:
+					split_sc_row.purchase_receipt_item = appended_pr_row.name
+					if split_sc_row.name:
+						frappe.db.set_value(
+							"Stock Confirmation Item",
+							split_sc_row.name,
+							"purchase_receipt_item",
+							appended_pr_row.name,
+							update_modified=False,
+						)
 
 			frappe.msgprint(
 				_(
