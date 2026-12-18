@@ -378,7 +378,7 @@ def _get_default_sales_person(customer=None):
 
 @frappe.whitelist()
 def convert_to_stock_entry(internal_material_transfer):
-	"""Creates and submits a Stock Entry (Material Transfer) from Source Bin(s) to Transit Warehouse."""
+	"""Creates a Draft Stock Entry (Material Transfer) from Source Bin(s) to Transit Warehouse."""
 	if not internal_material_transfer:
 		frappe.throw(_("Internal Material Transfer is required."))
 
@@ -398,11 +398,7 @@ def convert_to_stock_entry(internal_material_transfer):
 		frappe.throw(_("Internal Material Transfer {0} must be submitted first.").format(imt.name))
 
 	if imt.get("stock_entry") and frappe.db.exists("Stock Entry", imt.stock_entry):
-		existing_se = frappe.get_doc("Stock Entry", imt.stock_entry)
-		if existing_se.docstatus == 0:
-			existing_se.submit()
-			imt.db_set("status", "Transferred")
-		return {"stock_entry": existing_se.name}
+		return {"stock_entry": imt.stock_entry}
 
 	transit_wh = imt.get("in_transit_warehouse") or frappe.db.get_value(
 		"Warehouse",
@@ -461,8 +457,6 @@ def convert_to_stock_entry(internal_material_transfer):
 
 	se.insert()
 	imt.db_set("stock_entry", se.name)
-	se.submit()
-	imt.db_set("status", "Transferred")
 
 	return {"stock_entry": se.name}
 
