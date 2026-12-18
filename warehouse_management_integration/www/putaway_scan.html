@@ -2117,6 +2117,7 @@
 				args: {
 					purchase_receipt: currentPR.receipt_name,
 					item_code: itm.item_code,
+					purchase_receipt_item: itm.purchase_receipt_item || "",
 				},
 				callback: function (r) {
 					prItems.splice(idx, 1);
