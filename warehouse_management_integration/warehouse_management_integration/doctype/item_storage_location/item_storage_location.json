@@ -1,0 +1,71 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-11-18 16:00:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "company",
+        "warehouse_group",
+        "default_storage_warehouse",
+        "priority"
+    ],
+    "fields": [
+        {
+            "columns": 2,
+            "fieldname": "company",
+            "fieldtype": "Link",
+            "ignore_user_permissions": 1,
+            "in_list_view": 1,
+            "label": "Company",
+            "options": "Company"
+        },
+        {
+            "columns": 3,
+            "description": "Parent group warehouse (is_group = 1)",
+            "fieldname": "warehouse_group",
+            "fieldtype": "Link",
+            "ignore_user_permissions": 1,
+            "in_list_view": 1,
+            "label": "Warehouse Group",
+            "options": "Warehouse",
+            "reqd": 0
+        },
+        {
+            "columns": 3,
+            "description": "Leaf storage warehouse/bin (is_group = 0)",
+            "fieldname": "default_storage_warehouse",
+            "fieldtype": "Link",
+            "ignore_user_permissions": 1,
+            "in_list_view": 1,
+            "label": "Storage Warehouse",
+            "options": "Warehouse",
+            "reqd": 0
+        },
+        {
+            "columns": 1,
+            "default": "1",
+            "description": "Priority order (1 = highest priority)",
+            "fieldname": "priority",
+            "fieldtype": "Int",
+            "in_list_view": 1,
+            "label": "Priority"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-12-19 11:05:00.000000",
+    "modified_by": "Administrator",
+    "module": "Warehouse Management Integration",
+    "name": "Item Storage Location",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "rows_threshold_for_grid_search": 20,
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}

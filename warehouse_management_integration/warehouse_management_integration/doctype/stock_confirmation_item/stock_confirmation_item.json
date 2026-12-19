@@ -1,0 +1,186 @@
+{
+    "actions": [],
+    "allow_rename": 1,
+    "creation": "2026-11-19 11:35:00.000000",
+    "doctype": "DocType",
+    "editable_grid": 1,
+    "engine": "InnoDB",
+    "field_order": [
+        "item_code",
+        "item_name",
+        "purchase_receipt_item",
+        "received_qty",
+        "pr_received_qty",
+        "confirmed_qty",
+        "item_scanned",
+        "qty",
+        "uom",
+        "accepted_warehouse",
+        "target_warehouse",
+        "location_scanned",
+        "verification_status",
+        "batch_no",
+        "serial_no",
+        "stock_uom",
+        "conversion_factor",
+        "description"
+    ],
+    "fields": [
+        {
+            "columns": 2,
+            "fieldname": "item_code",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Item Code",
+            "options": "Item",
+            "reqd": 1
+        },
+        {
+            "columns": 2,
+            "fetch_from": "item_code.item_name",
+            "fieldname": "item_name",
+            "fieldtype": "Data",
+            "in_list_view": 1,
+            "label": "Item Name",
+            "read_only": 1
+        },
+        {
+            "fieldname": "purchase_receipt_item",
+            "fieldtype": "Data",
+            "hidden": 1,
+            "label": "Purchase Receipt Item",
+            "read_only": 1
+        },
+        {
+            "columns": 1,
+            "fieldname": "received_qty",
+            "fieldtype": "Float",
+            "in_list_view": 1,
+            "label": "Received Qty",
+            "read_only": 0,
+            "reqd": 1
+        },
+        {
+            "fieldname": "pr_received_qty",
+            "fieldtype": "Float",
+            "hidden": 1,
+            "label": "PR Received Qty",
+            "read_only": 1
+        },
+        {
+            "columns": 1,
+            "fieldname": "confirmed_qty",
+            "fieldtype": "Float",
+            "hidden": 1,
+            "in_list_view": 0,
+            "label": "Confirmed Qty"
+        },
+        {
+            "columns": 1,
+            "default": "0",
+            "fieldname": "item_scanned",
+            "fieldtype": "Check",
+            "in_list_view": 1,
+            "label": "Item Scanned"
+        },
+        {
+            "columns": 1,
+            "fieldname": "qty",
+            "fieldtype": "Float",
+            "hidden": 1,
+            "in_list_view": 0,
+            "label": "Qty",
+            "read_only": 1
+        },
+        {
+            "columns": 1,
+            "fetch_from": "item_code.stock_uom",
+            "fieldname": "uom",
+            "fieldtype": "Link",
+            "in_list_view": 0,
+            "label": "UOM",
+            "options": "UOM",
+            "read_only": 1
+        },
+        {
+            "columns": 2,
+            "fieldname": "accepted_warehouse",
+            "fieldtype": "Link",
+            "in_list_view": 1,
+            "label": "Accepted Warehouse",
+            "options": "Warehouse",
+            "read_only": 0,
+            "reqd": 1
+        },
+        {
+            "columns": 2,
+            "description": "Final putaway storage bin",
+            "fieldname": "target_warehouse",
+            "fieldtype": "Link",
+            "hidden": 1,
+            "in_list_view": 0,
+            "label": "Target Storage Bin",
+            "options": "Warehouse",
+            "read_only": 1
+        },
+        {
+            "columns": 1,
+            "default": "0",
+            "fieldname": "location_scanned",
+            "fieldtype": "Check",
+            "in_list_view": 1,
+            "label": "Location Scanned"
+        },
+        {
+            "columns": 1,
+            "default": "Pending",
+            "fieldname": "verification_status",
+            "fieldtype": "Select",
+            "in_list_view": 1,
+            "label": "Status",
+            "options": "Pending\nItem Scanned\nLocation Scanned\nLocation Mismatch\nPutaway Verified"
+        },
+        {
+            "columns": 1,
+            "fieldname": "batch_no",
+            "fieldtype": "Link",
+            "in_list_view": 0,
+            "label": "Batch No",
+            "options": "Batch"
+        },
+        {
+            "fieldname": "serial_no",
+            "fieldtype": "Small Text",
+            "label": "Serial No"
+        },
+        {
+            "fieldname": "stock_uom",
+            "fieldtype": "Link",
+            "hidden": 1,
+            "label": "Stock UOM",
+            "options": "UOM"
+        },
+        {
+            "default": "1",
+            "fieldname": "conversion_factor",
+            "fieldtype": "Float",
+            "hidden": 1,
+            "label": "Conversion Factor"
+        }
+    ],
+    "grid_page_length": 50,
+    "index_web_pages_for_search": 1,
+    "istable": 1,
+    "links": [],
+    "modified": "2026-11-20 16:45:00.000000",
+    "modified_by": "Administrator",
+    "module": "Warehouse Management Integration",
+    "name": "Stock Confirmation Item",
+    "owner": "Administrator",
+    "permissions": [],
+    "row_format": "Dynamic",
+    "rows_threshold_for_grid_search": 20,
+    "sort_field": "modified",
+    "sort_order": "DESC",
+    "states": []
+}
